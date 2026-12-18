@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Frontend build output and dependencies
+node_modules/
+web/dist/
+
+# Uploads made on the Drive log intake page
+data/intake/
+
+# The recorded replay (data/demo/q3_replay) and the daily scores
+# (data/tmp/demo_q3/daily_scores) are part of this repo and are not ignored.

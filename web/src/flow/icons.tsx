@@ -1,0 +1,32 @@
+import {
+  Activity,
+  BookOpen,
+  Brain,
+  CheckCheck,
+  CircleCheck,
+  Eye,
+  HardDrive,
+  ListChecks,
+  Shield,
+  Split,
+  Table2,
+  User,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+
+export const ICONS: Record<string, LucideIcon> = {
+  "hard-drive": HardDrive,
+  table: Table2,
+  brain: Brain,
+  split: Split,
+  "circle-check": CircleCheck,
+  eye: Eye,
+  activity: Activity,
+  "list-checks": ListChecks,
+  shield: Shield,
+  zap: Zap,
+  user: User,
+  "check-check": CheckCheck,
+  book: BookOpen,
+};

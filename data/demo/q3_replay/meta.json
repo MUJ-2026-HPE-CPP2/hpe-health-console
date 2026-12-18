@@ -1,0 +1,292 @@
+{
+  "title": "Q3 2026 replay",
+  "created": "2026-12-14T19:11:47+00:00",
+  "git_sha": "3e6d3bfeb6f972fcf65829d435e5a2cd2e9e214e",
+  "scorer": "stack_chrono_h30_seed0",
+  "model_dir": "frozen_runs/stack_chrono_h30_seed0",
+  "thresholds_path": "frozen_runs/stack_chrono_h30_seed0/agent_thresholds_stack_chrono_h30_seed0.json",
+  "action_thresholds": {
+    "warn": 0.9140876519214008,
+    "cordon": 0.9651255760731954,
+    "migrate": 0.984413549812391,
+    "drain": 0.995113541638829
+  },
+  "settings": {
+    "start_date": "2026-07-01",
+    "end_date": "2026-09-30",
+    "actions_per_day": 120,
+    "review_policy": "approve",
+    "drain_days": 1,
+    "outcome_days": 30
+  },
+  "costs": {
+    "currency": "USD",
+    "failure_cost": 4000,
+    "p_save": 0.9,
+    "action_cost": {
+      "warn": 5,
+      "cordon": 60,
+      "migrate": 180,
+      "drain": 250
+    }
+  },
+  "dates": [
+    "2026-07-01",
+    "2026-07-02",
+    "2026-07-03",
+    "2026-07-04",
+    "2026-07-05",
+    "2026-07-06",
+    "2026-07-07",
+    "2026-07-08",
+    "2026-07-09",
+    "2026-07-10",
+    "2026-07-11",
+    "2026-07-12",
+    "2026-07-13",
+    "2026-07-14",
+    "2026-07-15",
+    "2026-07-16",
+    "2026-07-17",
+    "2026-07-18",
+    "2026-07-19",
+    "2026-07-20",
+    "2026-07-21",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-24",
+    "2026-07-25",
+    "2026-07-26",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-29",
+    "2026-07-30",
+    "2026-07-31",
+    "2026-08-01",
+    "2026-08-02",
+    "2026-08-03",
+    "2026-08-04",
+    "2026-08-05",
+    "2026-08-06",
+    "2026-08-07",
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-10",
+    "2026-08-11",
+    "2026-08-12",
+    "2026-08-13",
+    "2026-08-14",
+    "2026-08-15",
+    "2026-08-16",
+    "2026-08-17",
+    "2026-08-18",
+    "2026-08-19",
+    "2026-08-20",
+    "2026-08-21",
+    "2026-08-22",
+    "2026-08-23",
+    "2026-08-24",
+    "2026-08-25",
+    "2026-08-26",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-29",
+    "2026-08-30",
+    "2026-08-31",
+    "2026-09-01",
+    "2026-09-02",
+    "2026-09-03",
+    "2026-09-04",
+    "2026-09-05",
+    "2026-09-06",
+    "2026-09-07",
+    "2026-09-08",
+    "2026-09-09",
+    "2026-09-10",
+    "2026-09-11",
+    "2026-09-12",
+    "2026-09-13",
+    "2026-09-14",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-17",
+    "2026-09-18",
+    "2026-09-19",
+    "2026-09-20",
+    "2026-09-21",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-26",
+    "2026-09-27",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30"
+  ],
+  "map": {
+    "height": 582,
+    "width": 1116,
+    "labels": [
+      {
+        "name": "phx1",
+        "row": 0,
+        "drives": 116102
+      },
+      {
+        "name": "sac0",
+        "row": 146,
+        "drives": 77691
+      },
+      {
+        "name": "sac2",
+        "row": 248,
+        "drives": 74346
+      },
+      {
+        "name": "iad1",
+        "row": 350,
+        "drives": 62555
+      },
+      {
+        "name": "ams5",
+        "row": 430,
+        "drives": 39614
+      },
+      {
+        "name": "yyz1",
+        "row": 510,
+        "drives": 3601
+      },
+      {
+        "name": "unplaced",
+        "row": 546,
+        "drives": 432
+      }
+    ]
+  },
+  "state_codes": {
+    "healthy": 0,
+    "warned": 1,
+    "review": 2,
+    "cordon": 3,
+    "migrate": 4,
+    "drain": 5,
+    "prevented": 6,
+    "warned_failure": 7,
+    "surprise": 8,
+    "false_alarm": 9,
+    "declined": 10,
+    "late_failure": 11
+  },
+  "tour": [
+    {
+      "date": "2026-07-01",
+      "title": "Day one: the agent meets the fleet",
+      "text": "355,119 drives report in. 5,194 score above the watch line. The team can absorb 120 actions a day, so the agent starts with the riskiest drives and queues the rest."
+    },
+    {
+      "date": "2026-07-01",
+      "title": "Guardrails keep a human in the loop",
+      "text": "The agent wanted to drain drive ZHZ42XAP, but HARD_MAX_DRAINS stopped it. It goes to an operator for approval instead of running unattended."
+    },
+    {
+      "date": "2026-07-02",
+      "title": "The first failure that didn't hurt",
+      "text": "Drive 45K0A0ZZF4MJ (TOSHIBA MG10ACA20TE) failed today, but its data had already been moved off that same morning. No emergency, no rebuild."
+    },
+    {
+      "date": "2026-07-25",
+      "title": "Backlog cleared",
+      "text": "From today the agent handles every high-risk drive on the day it appears, within the team's daily capacity."
+    },
+    {
+      "date": "2026-07-31",
+      "title": "An honest false alarm",
+      "text": "Drive ZLW17WGE was acted on but hasn't failed within 30 days. That costs a planned swap. The savings figure includes every one of these."
+    },
+    {
+      "date": "2026-08-01",
+      "title": "Spotted 30 days early",
+      "text": "Drive 98N0B00WV97G (TOSHIBA MG07ACA14TA) failed today. The agent acted on it 30 days ago (migrate), so the failure was a planned swap instead of an incident."
+    },
+    {
+      "date": "2026-09-30",
+      "title": "The quarter in review",
+      "text": ""
+    }
+  ],
+  "spotlights": [
+    {
+      "drive_id": "98N0B00WV97G",
+      "reason": "longest warning before a failure",
+      "date": "2026-08-01"
+    },
+    {
+      "drive_id": "VKH9THBX",
+      "reason": "longest warning before a failure",
+      "date": "2026-08-01"
+    },
+    {
+      "drive_id": "45K0A0ZZF4MJ",
+      "reason": "first failure the agent got ahead of",
+      "date": "2026-07-02"
+    },
+    {
+      "drive_id": "ZJV3BLCR",
+      "reason": "prevented with a drain",
+      "date": "2026-07-29"
+    },
+    {
+      "drive_id": "ZHZ4PTLG",
+      "reason": "prevented with a migrate",
+      "date": "2026-08-08"
+    },
+    {
+      "drive_id": "ZLW18ESX",
+      "reason": "prevented with a cordon",
+      "date": "2026-08-01"
+    },
+    {
+      "drive_id": "ZHZ42XAP",
+      "reason": "a guardrail stop a human approved",
+      "date": "2026-07-02"
+    },
+    {
+      "drive_id": "5PH9784D",
+      "reason": "warned, but never escalated before failing",
+      "date": "2026-09-26"
+    },
+    {
+      "drive_id": "ZLW17WGE",
+      "reason": "a false alarm",
+      "date": "2026-07-31"
+    },
+    {
+      "drive_id": "9830A02HF97G",
+      "reason": "a false alarm at 30 days that failed soon after",
+      "date": "2026-08-01"
+    },
+    {
+      "drive_id": "5PHLA4BD",
+      "reason": "a failure with no warning",
+      "date": "2026-07-01"
+    },
+    {
+      "drive_id": "1QJ50J9X",
+      "reason": "another early catch",
+      "date": "2026-08-29"
+    }
+  ],
+  "summary": {
+    "drives": 374341,
+    "failures": 1173,
+    "prevented": 431,
+    "warned_failure": 112,
+    "surprise": 298,
+    "late_failure": 332,
+    "false_alarm": 5775,
+    "outcome_pending": 2142,
+    "savings_at_default_costs": 815310.0
+  }
+}

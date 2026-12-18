@@ -1,0 +1,79 @@
+{
+  "name": "Stacked two-stage scorer",
+  "folder": "stack_chrono_h30_seed0",
+  "horizon_days": 30,
+  "windows": {
+    "train_start": "2026-01-01",
+    "train_end": "2026-04-20",
+    "validation_start": "2026-05-21",
+    "validation_end": "2026-06-16"
+  },
+  "features": 246,
+  "stage1": {
+    "kind": "LightGBM",
+    "trees": 396,
+    "candidate_threshold": 0.1339675055544651,
+    "candidate_recall": 0.8
+  },
+  "stage2": [
+    {
+      "kind": "lightgbm",
+      "weight": 0.6,
+      "trees": 142
+    },
+    {
+      "kind": "cox",
+      "weight": 0.4,
+      "trees": 272
+    }
+  ],
+  "validation_drive_ap": 0.2849169292639718,
+  "tiers": {
+    "warn": 0.9140876519214008,
+    "cordon": 0.9651255760731954,
+    "migrate": 0.984413549812391,
+    "drain": 0.995113541638829
+  },
+  "top_features": [
+    {
+      "name": "active_defect_total",
+      "share": 0.44472202866291993
+    },
+    {
+      "name": "active_defect_velocity_30d",
+      "share": 0.10334150690215796
+    },
+    {
+      "name": "current_pending_sector_count_days_since_last_increase",
+      "share": 0.0440373944326828
+    },
+    {
+      "name": "reported_uncorrectable_errors",
+      "share": 0.030822258187313586
+    },
+    {
+      "name": "current_pending_sector_count_30d_mean",
+      "share": 0.024454423746203102
+    },
+    {
+      "name": "capacity_bytes",
+      "share": 0.02265617766651982
+    },
+    {
+      "name": "reallocated_sector_count_30d_max",
+      "share": 0.02251251127828381
+    },
+    {
+      "name": "reallocated_sector_count_30d_positive_count",
+      "share": 0.021863115329327984
+    },
+    {
+      "name": "active_defect_velocity_14d",
+      "share": 0.021720663865640588
+    },
+    {
+      "name": "reallocated_sector_count_30d_mean",
+      "share": 0.01694025344623946
+    }
+  ]
+}

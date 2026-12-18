@@ -1,0 +1,132 @@
+raw_dir: data/raw
+bronze_dir: data/bronze
+silver_dir: data/silver
+gold_dir: data/gold
+audit_dir: data/audit
+
+sources:
+  backblaze:
+    raw_glob: "data/raw/backblaze/*.csv"
+    bronze_path: "data/bronze/backblaze"
+    # Restricts which raw CSVs `make ingest-backblaze` processes (each is
+    # named YYYY-MM-DD.csv), independent of which quarters you've already
+    # downloaded - null (the default) ingests everything raw_glob matches.
+    # Useful for keeping a single build-silver run's data volume bounded,
+    # e.g. while validating on a smaller slice before ingesting more.
+    # Q4 2025 + Q1 2026 + Q2 2026 (273 days). Q3 2025 stays in the download
+    # list below - already fetched, and needed if the parked 60-day horizon
+    # experiment resumes (configs/model.yaml splits) - but is NOT ingested:
+    # start_date excludes it. Bronze reflects whatever was last ingested and
+    # `make build-silver` reads Bronze rather than the raw CSVs, so narrowing
+    # this does not narrow what the pipeline sees until Bronze is rebuilt.
+    # Q3 2026 (2026-07-01 to 09-30) ingested 2026-11-06: it is the SEALED
+    # split (configs/model.yaml splits.sealed_start), labeled split=sealed,
+    # read by no training, validation or test step, and scored once by
+    # `make evaluate-frozen` (runbook 1.4). Before that ingest the cap was
+    # 2026-06-30; bronze/silver/gold from then are backed up in
+    # data/tmp/backup_pre_q3_20261106/.
+    start_date: "2025-10-01"
+    end_date: "2026-09-30"
+  synthetic:
+    raw_glob: "data/raw/synthetic/*.parquet"
+    bronze_path: "data/bronze/synthetic"
+
+# Configurable raw-data download (docs/dataset_strategy.md section 3;
+# `make download-backblaze`,
+# src/ingest/download.py). Backblaze publishes quarterly archives named
+# "Q<n>_<year>" - configure the time period one of two ways (nothing here
+# is a real default; pick whichever fits and fill it in yourself):
+#   1. An explicit list:      quarters: ["Q1_2026", "Q2_2026"]
+#   2. An inclusive range:    start_quarter: "Q1_2026"
+#                             end_quarter:   "Q3_2026"
+# `quarters` takes priority if both are set. Either can be overridden
+# per-run without editing this file: --quarters / --start-quarter+--end-quarter.
+download:
+  backblaze:
+    base_url: "https://f001.backblazeb2.com/file/Backblaze-Hard-Drive-Data"
+    quarters: ["Q3_2025", "Q4_2025", "Q1_2026", "Q2_2026", "Q3_2026"]
+    # Next quarter, for the fresh test (configs/model.yaml fresh_test). Not downloaded:
+    # move it into `quarters` (and raise ingest end_date) only after the manifest is
+    # committed (runbook Section 8).
+    staged_quarters: ["Q4_2026"]
+    start_quarter: null
+    end_quarter: null
+
+storage:
+  format: parquet
+  compression: zstd
+  partition_by: ["source_dataset", "year", "month"]
+
+telemetry_gap:
+  short_gap_days: 3
+  stale_gap_days: 7
+
+feature_maturity:
+  min_history_days: 30
+
+# Process-wide memory cap (src/resource_limits.py): every pipeline/service
+# entry point starts a watchdog that stops its own process (exit code 86,
+# `memory_limit_exceeded` logged) once its RESIDENT memory (RSS - physical
+# RAM actually in use) exceeds this many GB, rather than letting a run
+# silently consume all available RAM and swap. Polled, so a fast burst can
+# briefly overshoot - leave headroom below physical RAM. Set to null (or
+# omit) to disable. Linux only (no effect elsewhere).
+# (Previously enforced via RLIMIT_AS / `ulimit -v`, which caps virtual
+# address space and aborted runs on reserved-but-unused memory far below
+# this many GB of real use.)
+resource_limits:
+  max_memory_gb: 20
+  # `make build-features` computes features in batches of whole drives and
+  # writes the output Parquet one batch at a time, so its peak memory is set
+  # by this batch size rather than by the size of the dataset. Lower it if
+  # you still hit the cap; raise it for fewer, larger batches. Batching is
+  # on whole drives, so it never changes the resulting features (see
+  # pipelines/build_gold_features.py::_write_wide_batches).
+  feature_batch_target_rows: 1000000
+  # `make build-silver` builds drive_metadata (one row per drive) with a
+  # group_by over every drive-day. With Q3 2026 (~157M drive-days) one pass
+  # exceeded max_memory_gb, so the drives are aggregated in this many groups
+  # by hash of drive_id. Every drive falls in one group with its rows in
+  # order, so the metadata does not depend on this number
+  # (src/preprocess/feature_maturity.py::build_drive_metadata).
+  drive_metadata_partitions: 8
+  # `make train` joins the gold feature table to the label table in
+  # row-count-bounded batches rather than all at once. In the normal
+  # path (gold features read via its own existing per-batch row groups -
+  # see src/models/features.py::join_by_native_row_groups), this bounds
+  # how many rows of one already-read row group get joined at a time,
+  # not how the file itself is read; the file's own row-group size is
+  # set by feature_batch_target_rows above, not by this value. In the
+  # fallback path (no backing file, e.g. an in-memory caller/test), this
+  # is the target rows per hash(drive_id)-based batch instead - see
+  # src/models/features.py::drive_batched_inner_join.
+  training_join_chunk_rows: 2000000
+  # `make build-silver` processes Bronze in batches of whole drives (by
+  # hash of the normalized drive_id, so a drive's full history - possibly
+  # spanning several Bronze files/months - always stays in one batch) and
+  # writes each batch's drive_day output separately before combining them.
+  # Lower it if you still hit the cap; raise it for fewer, larger batches.
+  # See pipelines/build_silver.py's module docstring.
+  silver_batch_target_rows: 2000000
+  # `make build-labels` computes labels and applies splits in batches of
+  # whole drives (by hash of drive_id, using a fleet-wide precomputed
+  # drive-holdout set so every batch agrees on which drives are held out)
+  # and writes each batch's label output separately before combining
+  # them. Sized against drive-day row count, not the ~3x-larger (one row
+  # per horizon) label row count. Lower it if you still hit the cap;
+  # raise it for fewer, larger batches. See
+  # pipelines/build_labels.py's module docstring.
+  label_batch_target_rows: 2000000
+  # Base directory for pipelines/train_model.py's scratch work_dir
+  # (the assembled training frame plus each split's intermediate
+  # artifacts - tens of GB combined at fleet scale, all present at once
+  # for as long as extraction is running). Set to null (the default) to
+  # use `<gold_dir>/../tmp` instead of the system temp directory
+  # (`/tmp`, via Python's tempfile module) - on real Q1 data, `/tmp` was
+  # a small enough filesystem (independent of this pipeline's own
+  # memory cap above) that writing x_val.npy ran out of disk space
+  # mid-write. `gold_dir`'s own filesystem is a safer default since the
+  # gold feature/label tables it already holds are comparable in size.
+  # Only set this if you want the scratch files somewhere else entirely
+  # (e.g. a faster or larger disk than either default).
+  scratch_dir: null

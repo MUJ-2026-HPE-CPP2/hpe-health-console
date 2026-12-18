@@ -1,0 +1,63 @@
+version: 1
+
+# The Q3 2026 replay demo (docs/demo_q3_replay.md; `make demo-q3`, `make demo-q3-app`).
+# A day-by-day replay of the whole quarter: the frozen stack scores every drive every day, the
+# agent acts on a simulated fleet with Backblaze's real datacenter/vault/pod layout, and each
+# drive's real failure lands on its real date. Execution is simulated; costs are assumptions.
+
+replay:
+  # The whole quarter. 07-01..07-16 is the embargo gap after validation and 07-17..08-31 the
+  # test split; September has no observable 30-day outcome yet (the data ends 09-30), so an
+  # action taken after 08-31 without a failure by 09-30 is "outcome pending", not a false alarm.
+  start_date: 2026-07-01
+  end_date: 2026-09-30
+  scorer: stack_chrono_h30_seed0
+  model_dir: frozen_runs/stack_chrono_h30_seed0
+  thresholds_path: frozen_runs/stack_chrono_h30_seed0/agent_thresholds_stack_chrono_h30_seed0.json
+  tier_key: action_tiers
+  # Raw daily CSVs that still carry datacenter / vault / pod (dropped at ingest). One day
+  # in every `topology_every_days` of the window is read, plus the last and the week before it (cached next to the
+  # score cache); a drive in none of them goes to an "unplaced" block.
+  topology_every_days: 1
+  raw_dir: data/raw/backblaze
+  # Cordon / migrate / drain actions the operations team can absorb per day. 120 is the
+  # guardrail rate limit (configs/guardrails.yaml OPS_RATE_LIMIT, 5 an hour) over 24 hours.
+  # Warnings are notifications and do not count against it.
+  actions_per_day: 120
+  # What the simulated operator does with an action sent to human review (recorded replay):
+  # approve | reject, decided at the start of the next day. The live page lets a person decide.
+  review_policy: approve
+  # Days a drain occupies the single concurrent-drain slot (HARD_MAX_DRAINS).
+  drain_days: 1
+  # An action on a drive that has not failed this many days later is a false alarm
+  # (the model's label horizon).
+  outcome_days: 30
+  spotlight_drives: 12
+  # Vault tiles per row on the fleet map: fewer makes it narrower and taller.
+  tiles_per_row: 18
+
+# Illustrative money, NOT measured: the project has no real cost data
+# (configs/model.yaml threshold.cost_model is null). The app's sidebar sliders start here.
+# Value rule as in src/models/threshold.py cost_ratios_from_costs: acting on a drive that
+# then fails is worth p_save * failure_cost - action_cost; acting on one that does not
+# costs action_cost. Reactive baseline: every failure costs failure_cost.
+costs:
+  currency: USD
+  failure_cost: 4000      # an unplanned failure: emergency swap, degraded-redundancy rebuild, on-call time
+  p_save: 0.9             # share of that cost avoided when the data was moved out first
+  action_cost:
+    warn: 5               # a ticket someone reads
+    cordon: 60            # stop new writes, schedule a check
+    migrate: 180          # move the data off, planned swap
+    drain: 250            # drain the drive now, priority swap
+
+ui:
+  # Precision / recall in the app (the "Model performance, day by day" panel on the replay and
+  # live pages, and the precision / recall table on "Under the hood"). Off by default: the demo
+  # leads with outcomes. This sets the default of the sidebar's "Show precision / recall"
+  # toggle, so a presenter can still switch it on during the demo.
+  show_model_performance: false
+
+playback:
+  default_speed: 2        # simulated days per second at 1x is 1 / interval_seconds
+  interval_seconds: 1.0

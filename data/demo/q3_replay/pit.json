@@ -1,0 +1,3025 @@
+{
+  "run_id": "stack_chrono_h30_seed0_demo",
+  "label": "stack_chrono_h30_seed0_demo",
+  "drive_filter": null,
+  "outcome_cutoff": null,
+  "scores_path": null,
+  "score_column": null,
+  "model_dir": "frozen_runs/stack_chrono_h30_seed0",
+  "thresholds_path": "frozen_runs/stack_chrono_h30_seed0/agent_thresholds_stack_chrono_h30_seed0.json",
+  "tier_key": "action_tiers",
+  "cross_check": [],
+  "horizon_days": 30,
+  "step_days": 1,
+  "lag_days": 1,
+  "dates": [
+    "2026-07-01",
+    "2026-07-02",
+    "2026-07-03",
+    "2026-07-04",
+    "2026-07-05",
+    "2026-07-06",
+    "2026-07-07",
+    "2026-07-08",
+    "2026-07-09",
+    "2026-07-10",
+    "2026-07-11",
+    "2026-07-12",
+    "2026-07-13",
+    "2026-07-14",
+    "2026-07-15",
+    "2026-07-16",
+    "2026-07-17",
+    "2026-07-18",
+    "2026-07-19",
+    "2026-07-20",
+    "2026-07-21",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-24",
+    "2026-07-25",
+    "2026-07-26",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-29",
+    "2026-07-30",
+    "2026-07-31",
+    "2026-08-01",
+    "2026-08-02",
+    "2026-08-03",
+    "2026-08-04",
+    "2026-08-05",
+    "2026-08-06",
+    "2026-08-07",
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-10",
+    "2026-08-11",
+    "2026-08-12",
+    "2026-08-13",
+    "2026-08-14",
+    "2026-08-15",
+    "2026-08-16",
+    "2026-08-17",
+    "2026-08-18",
+    "2026-08-19",
+    "2026-08-20",
+    "2026-08-21",
+    "2026-08-22",
+    "2026-08-23",
+    "2026-08-24",
+    "2026-08-25",
+    "2026-08-26",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-29",
+    "2026-08-30",
+    "2026-08-31"
+  ],
+  "thresholds": {
+    "warn": 0.9140876519214008,
+    "cordon": 0.9651255760731954,
+    "migrate": 0.984413549812391,
+    "drain": 0.995113541638829
+  },
+  "pooled": {
+    "observations": 22234238,
+    "drives": 368688,
+    "failing_observations": 19296,
+    "base_rate": 0.0008678507444239825,
+    "tiers": {
+      "warn": {
+        "flagged": 329874.0,
+        "caught": 11587.0,
+        "precision": 0.03512553277918235,
+        "recall": 0.6004871475953566,
+        "false_alarm_rate": 0.014327608867941226,
+        "positive_likelihood_ratio": 41.91119070391278,
+        "lift": 40.474163333807105,
+        "base_rate": 0.0008678507444239825
+      },
+      "cordon": {
+        "flagged": 99917.0,
+        "caught": 8410.0,
+        "precision": 0.08416986098461723,
+        "recall": 0.43584162520729686,
+        "false_alarm_rate": 0.004119164479475121,
+        "positive_likelihood_ratio": 105.80825975243246,
+        "lift": 96.98656309903058,
+        "base_rate": 0.0008678507444239825
+      },
+      "migrate": {
+        "flagged": 36518.0,
+        "caught": 5942.0,
+        "precision": 0.16271427789035545,
+        "recall": 0.30793946932006633,
+        "false_alarm_rate": 0.001376370912874767,
+        "positive_likelihood_ratio": 223.7329098134502,
+        "lift": 187.49108523073699,
+        "base_rate": 0.0008678507444239825
+      },
+      "drain": {
+        "flagged": 11965.0,
+        "caught": 3238.0,
+        "precision": 0.27062264939406605,
+        "recall": 0.16780679933665008,
+        "false_alarm_rate": 0.00039284369952440117,
+        "positive_likelihood_ratio": 427.1591972578572,
+        "lift": 311.8308662322875,
+        "base_rate": 0.0008678507444239825
+      }
+    },
+    "ci": {
+      "warn": {
+        "precision": [
+          0.032268408719029876,
+          0.03797757918127626
+        ],
+        "recall": [
+          0.5670457312605587,
+          0.6315900148517929
+        ]
+      },
+      "cordon": {
+        "precision": [
+          0.07698297190286514,
+          0.09179934123224537
+        ],
+        "recall": [
+          0.4060642712131322,
+          0.4635668608599853
+        ]
+      },
+      "migrate": {
+        "precision": [
+          0.1473427013277202,
+          0.1791123713250367
+        ],
+        "recall": [
+          0.2787004187383282,
+          0.332922066029497
+        ]
+      },
+      "drain": {
+        "precision": [
+          0.24368779842257665,
+          0.29828910505756445
+        ],
+        "recall": [
+          0.14812745844876382,
+          0.1845969422142043
+        ]
+      }
+    }
+  },
+  "per_date": [
+    {
+      "date": "2026-07-01",
+      "alive": 354945,
+      "failing": 353,
+      "warn": {
+        "flagged": 5176.0,
+        "caught": 234.0,
+        "precision": 0.045208655332302936,
+        "recall": 0.6628895184135978,
+        "false_alarm_rate": 0.013937144662034112,
+        "positive_likelihood_ratio": 47.562792414673105,
+        "lift": 45.45775118108857,
+        "base_rate": 0.0009945202777895167
+      },
+      "cordon": {
+        "flagged": 1617.0,
+        "caught": 169.0,
+        "precision": 0.10451453308596166,
+        "recall": 0.47875354107648727,
+        "false_alarm_rate": 0.004083566465120476,
+        "positive_likelihood_ratio": 117.23907157278576,
+        "lift": 105.09039928101038,
+        "base_rate": 0.0009945202777895167
+      },
+      "migrate": {
+        "flagged": 590.0,
+        "caught": 108.0,
+        "precision": 0.18305084745762712,
+        "recall": 0.3059490084985836,
+        "false_alarm_rate": 0.0013593087266492194,
+        "positive_likelihood_ratio": 225.0769104181115,
+        "lift": 184.0594420703894,
+        "base_rate": 0.0009945202777895167
+      },
+      "drain": {
+        "flagged": 211.0,
+        "caught": 65.0,
+        "precision": 0.3080568720379147,
+        "recall": 0.18413597733711048,
+        "false_alarm_rate": 0.00041174081761573863,
+        "positive_likelihood_ratio": 447.21331832822386,
+        "lift": 309.7542392223729,
+        "base_rate": 0.0009945202777895167
+      }
+    },
+    {
+      "date": "2026-07-02",
+      "alive": 354852,
+      "failing": 384,
+      "warn": {
+        "flagged": 5236.0,
+        "caught": 255.0,
+        "precision": 0.048701298701298704,
+        "recall": 0.6640625,
+        "false_alarm_rate": 0.014052044190166672,
+        "positive_likelihood_ratio": 47.25735921501707,
+        "lift": 45.00456574675325,
+        "base_rate": 0.0010821412870717932
+      },
+      "cordon": {
+        "flagged": 1631.0,
+        "caught": 197.0,
+        "precision": 0.12078479460453709,
+        "recall": 0.5130208333333334,
+        "false_alarm_rate": 0.004045499170588036,
+        "positive_likelihood_ratio": 126.81273971408649,
+        "lift": 111.61647378908646,
+        "base_rate": 0.0010821412870717932
+      },
+      "migrate": {
+        "flagged": 630.0,
+        "caught": 137.0,
+        "precision": 0.21746031746031746,
+        "recall": 0.3567708333333333,
+        "false_alarm_rate": 0.0013908166604601827,
+        "positive_likelihood_ratio": 256.5189528397566,
+        "lift": 200.95372023809526,
+        "base_rate": 0.0010821412870717932
+      },
+      "drain": {
+        "flagged": 250.0,
+        "caught": 82.0,
+        "precision": 0.328,
+        "recall": 0.21354166666666666,
+        "false_alarm_rate": 0.00047394969362537663,
+        "positive_likelihood_ratio": 450.55766369047615,
+        "lift": 303.10275,
+        "base_rate": 0.0010821412870717932
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "alive": 354702,
+      "failing": 361,
+      "warn": {
+        "flagged": 5112.0,
+        "caught": 237.0,
+        "precision": 0.04636150234741784,
+        "recall": 0.6565096952908587,
+        "false_alarm_rate": 0.013757933741791099,
+        "positive_likelihood_ratio": 47.71862603878116,
+        "lift": 45.55268034801608,
+        "base_rate": 0.0010177557498970966
+      },
+      "cordon": {
+        "flagged": 1596.0,
+        "caught": 178.0,
+        "precision": 0.11152882205513784,
+        "recall": 0.4930747922437673,
+        "false_alarm_rate": 0.004001794881202006,
+        "positive_likelihood_ratio": 123.21340970271422,
+        "lift": 109.58309207922855,
+        "base_rate": 0.0010177557498970966
+      },
+      "migrate": {
+        "flagged": 594.0,
+        "caught": 115.0,
+        "precision": 0.1936026936026936,
+        "recall": 0.3185595567867036,
+        "false_alarm_rate": 0.0013518051820139358,
+        "positive_likelihood_ratio": 235.65493092141406,
+        "lift": 190.22510422787434,
+        "base_rate": 0.0010177557498970966
+      },
+      "drain": {
+        "flagged": 221.0,
+        "caught": 68.0,
+        "precision": 0.3076923076923077,
+        "recall": 0.1883656509695291,
+        "false_alarm_rate": 0.00043178745897313607,
+        "positive_likelihood_ratio": 436.24622960911046,
+        "lift": 302.3243128063073,
+        "base_rate": 0.0010177557498970966
+      }
+    },
+    {
+      "date": "2026-07-04",
+      "alive": 354631,
+      "failing": 363,
+      "warn": {
+        "flagged": 5175.0,
+        "caught": 234.0,
+        "precision": 0.04521739130434783,
+        "recall": 0.6446280991735537,
+        "false_alarm_rate": 0.013947068321157993,
+        "positive_likelihood_ratio": 46.219612920060015,
+        "lift": 44.17489998802252,
+        "base_rate": 0.001023599177736859
+      },
+      "cordon": {
+        "flagged": 1586.0,
+        "caught": 173.0,
+        "precision": 0.10907944514501891,
+        "recall": 0.4765840220385675,
+        "false_alarm_rate": 0.003988505876906748,
+        "positive_likelihood_ratio": 119.48936186805324,
+        "lift": 106.56460801989863,
+        "base_rate": 0.001023599177736859
+      },
+      "migrate": {
+        "flagged": 594.0,
+        "caught": 113.0,
+        "precision": 0.19023569023569023,
+        "recall": 0.31129476584022037,
+        "false_alarm_rate": 0.0013577291767814198,
+        "positive_likelihood_ratio": 229.27603763967397,
+        "lift": 185.8497880550222,
+        "base_rate": 0.001023599177736859
+      },
+      "drain": {
+        "flagged": 221.0,
+        "caught": 71.0,
+        "precision": 0.3212669683257919,
+        "recall": 0.19559228650137742,
+        "false_alarm_rate": 0.0004234082671875529,
+        "positive_likelihood_ratio": 461.9472543617998,
+        "lift": 313.8601273948868,
+        "base_rate": 0.001023599177736859
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "alive": 354356,
+      "failing": 348,
+      "warn": {
+        "flagged": 5151.0,
+        "caught": 221.0,
+        "precision": 0.0429042904290429,
+        "recall": 0.6350574712643678,
+        "false_alarm_rate": 0.013926238955051863,
+        "positive_likelihood_ratio": 45.60150614347999,
+        "lift": 43.68791017032737,
+        "base_rate": 0.0009820632358419218
+      },
+      "cordon": {
+        "flagged": 1550.0,
+        "caught": 166.0,
+        "precision": 0.10709677419354839,
+        "recall": 0.47701149425287354,
+        "false_alarm_rate": 0.003909516169126121,
+        "positive_likelihood_ratio": 122.01292272938676,
+        "lift": 109.0528290693363,
+        "base_rate": 0.0009820632358419218
+      },
+      "migrate": {
+        "flagged": 580.0,
+        "caught": 105.0,
+        "precision": 0.1810344827586207,
+        "recall": 0.3017241379310345,
+        "false_alarm_rate": 0.0013417775869471876,
+        "positive_likelihood_ratio": 224.86896551724138,
+        "lift": 184.34096313912008,
+        "base_rate": 0.0009820632358419218
+      },
+      "drain": {
+        "flagged": 206.0,
+        "caught": 62.0,
+        "precision": 0.30097087378640774,
+        "recall": 0.1781609195402299,
+        "false_alarm_rate": 0.00040677046846398953,
+        "positive_likelihood_ratio": 437.98882503192846,
+        "lift": 306.46791652717326,
+        "base_rate": 0.0009820632358419218
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "alive": 354351,
+      "failing": 335,
+      "warn": {
+        "flagged": 5252.0,
+        "caught": 214.0,
+        "precision": 0.040746382330540745,
+        "recall": 0.6388059701492538,
+        "false_alarm_rate": 0.01423099520925608,
+        "positive_likelihood_ratio": 44.888355364898416,
+        "lift": 43.10006365734162,
+        "base_rate": 0.0009453903050929727
+      },
+      "cordon": {
+        "flagged": 1566.0,
+        "caught": 158.0,
+        "precision": 0.10089399744572158,
+        "recall": 0.4716417910447761,
+        "false_alarm_rate": 0.003977221368525716,
+        "positive_likelihood_ratio": 118.58575305291723,
+        "lift": 106.72205638474296,
+        "base_rate": 0.0009453903050929727
+      },
+      "migrate": {
+        "flagged": 583.0,
+        "caught": 103.0,
+        "precision": 0.17667238421955403,
+        "recall": 0.3074626865671642,
+        "false_alarm_rate": 0.0013558709210883123,
+        "positive_likelihood_ratio": 226.7639800995025,
+        "lift": 186.87771946442743,
+        "base_rate": 0.0009453903050929727
+      },
+      "drain": {
+        "flagged": 205.0,
+        "caught": 55.0,
+        "precision": 0.2682926829268293,
+        "recall": 0.16417910447761194,
+        "false_alarm_rate": 0.0004237096628400976,
+        "positive_likelihood_ratio": 387.48019900497513,
+        "lift": 283.7903895158355,
+        "base_rate": 0.0009453903050929727
+      }
+    },
+    {
+      "date": "2026-07-07",
+      "alive": 353992,
+      "failing": 333,
+      "warn": {
+        "flagged": 5172.0,
+        "caught": 205.0,
+        "precision": 0.03963650425367363,
+        "recall": 0.6156156156156156,
+        "false_alarm_rate": 0.01404460228638321,
+        "positive_likelihood_ratio": 43.8328977255895,
+        "lift": 42.135151392691995,
+        "base_rate": 0.0009406992248412394
+      },
+      "cordon": {
+        "flagged": 1559.0,
+        "caught": 163.0,
+        "precision": 0.10455420141116101,
+        "recall": 0.4894894894894895,
+        "false_alarm_rate": 0.0039473051724966705,
+        "positive_likelihood_ratio": 124.00599094796803,
+        "lift": 111.14519779561473,
+        "base_rate": 0.0009406992248412394
+      },
+      "migrate": {
+        "flagged": 609.0,
+        "caught": 105.0,
+        "precision": 0.1724137931034483,
+        "recall": 0.3153153153153153,
+        "false_alarm_rate": 0.0014251015809013767,
+        "positive_likelihood_ratio": 221.25813313313313,
+        "lift": 183.28259293776534,
+        "base_rate": 0.0009406992248412394
+      },
+      "drain": {
+        "flagged": 221.0,
+        "caught": 61.0,
+        "precision": 0.27601809954751133,
+        "recall": 0.1831831831831832,
+        "false_alarm_rate": 0.00045241320028615136,
+        "positive_likelihood_ratio": 404.90238363363363,
+        "lift": 293.41801530036827,
+        "base_rate": 0.0009406992248412394
+      }
+    },
+    {
+      "date": "2026-07-08",
+      "alive": 354976,
+      "failing": 343,
+      "warn": {
+        "flagged": 5231.0,
+        "caught": 212.0,
+        "precision": 0.040527623781303763,
+        "recall": 0.6180758017492711,
+        "false_alarm_rate": 0.014152659227990626,
+        "positive_likelihood_ratio": 43.672061327306096,
+        "lift": 41.94266407986031,
+        "base_rate": 0.0009662625078878572
+      },
+      "cordon": {
+        "flagged": 1625.0,
+        "caught": 165.0,
+        "precision": 0.10153846153846154,
+        "recall": 0.48104956268221577,
+        "false_alarm_rate": 0.004116932152394165,
+        "positive_likelihood_ratio": 116.84660928950838,
+        "lift": 105.08372280780445,
+        "base_rate": 0.0009662625078878572
+      },
+      "migrate": {
+        "flagged": 632.0,
+        "caught": 110.0,
+        "precision": 0.17405063291139242,
+        "recall": 0.3206997084548105,
+        "false_alarm_rate": 0.0014719442353080508,
+        "positive_likelihood_ratio": 217.8749036560437,
+        "lift": 180.12768941211206,
+        "base_rate": 0.0009662625078878572
+      },
+      "drain": {
+        "flagged": 231.0,
+        "caught": 64.0,
+        "precision": 0.27705627705627706,
+        "recall": 0.18658892128279883,
+        "false_alarm_rate": 0.00047090936263686687,
+        "positive_likelihood_ratio": 396.2310713849269,
+        "lift": 286.7298221700554,
+        "base_rate": 0.0009662625078878572
+      }
+    },
+    {
+      "date": "2026-07-09",
+      "alive": 355696,
+      "failing": 335,
+      "warn": {
+        "flagged": 5414.0,
+        "caught": 206.0,
+        "precision": 0.03804950129294422,
+        "recall": 0.6149253731343284,
+        "false_alarm_rate": 0.014655519316976258,
+        "positive_likelihood_ratio": 41.95862049201,
+        "lift": 40.400165408642046,
+        "base_rate": 0.0009418154828842607
+      },
+      "cordon": {
+        "flagged": 1694.0,
+        "caught": 158.0,
+        "precision": 0.09327036599763873,
+        "recall": 0.4716417910447761,
+        "false_alarm_rate": 0.00432236514417733,
+        "positive_likelihood_ratio": 109.11660059079601,
+        "lift": 99.03252568327196,
+        "base_rate": 0.0009418154828842607
+      },
+      "migrate": {
+        "flagged": 635.0,
+        "caught": 109.0,
+        "precision": 0.17165354330708663,
+        "recall": 0.3253731343283582,
+        "false_alarm_rate": 0.0014801849386961428,
+        "positive_likelihood_ratio": 219.81924408376366,
+        "lift": 182.25814549300742,
+        "base_rate": 0.0009418154828842607
+      },
+      "drain": {
+        "flagged": 233.0,
+        "caught": 61.0,
+        "precision": 0.26180257510729615,
+        "recall": 0.18208955223880596,
+        "false_alarm_rate": 0.0004840148468740239,
+        "positive_likelihood_ratio": 376.20654286706,
+        "lift": 277.97650374735764,
+        "base_rate": 0.0009418154828842607
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "alive": 356496,
+      "failing": 338,
+      "warn": {
+        "flagged": 5270.0,
+        "caught": 212.0,
+        "precision": 0.040227703984819736,
+        "recall": 0.6272189349112426,
+        "false_alarm_rate": 0.014201562227999932,
+        "positive_likelihood_ratio": 44.16548861607717,
+        "lift": 42.429040117669516,
+        "base_rate": 0.0009481172299268435
+      },
+      "cordon": {
+        "flagged": 1659.0,
+        "caught": 157.0,
+        "precision": 0.09463532248342375,
+        "recall": 0.46449704142011833,
+        "false_alarm_rate": 0.004217229431881356,
+        "positive_likelihood_ratio": 110.1427012504038,
+        "lift": 99.81394652085987,
+        "base_rate": 0.0009481172299268435
+      },
+      "migrate": {
+        "flagged": 645.0,
+        "caught": 115.0,
+        "precision": 0.17829457364341086,
+        "recall": 0.34023668639053256,
+        "false_alarm_rate": 0.0014881035944721162,
+        "positive_likelihood_ratio": 228.63776934241378,
+        "lift": 188.051190312371,
+        "base_rate": 0.0009481172299268435
+      },
+      "drain": {
+        "flagged": 238.0,
+        "caught": 68.0,
+        "precision": 0.2857142857142857,
+        "recall": 0.20118343195266272,
+        "false_alarm_rate": 0.000477316247283509,
+        "positive_likelihood_ratio": 421.48875739644967,
+        "lift": 301.3491124260355,
+        "base_rate": 0.0009481172299268435
+      }
+    },
+    {
+      "date": "2026-07-11",
+      "alive": 356841,
+      "failing": 337,
+      "warn": {
+        "flagged": 5254.0,
+        "caught": 211.0,
+        "precision": 0.0401598781880472,
+        "recall": 0.6261127596439169,
+        "false_alarm_rate": 0.014145703835020083,
+        "positive_likelihood_ratio": 44.26169011780586,
+        "lift": 42.52430591246573,
+        "base_rate": 0.0009443982053631729
+      },
+      "cordon": {
+        "flagged": 1655.0,
+        "caught": 157.0,
+        "precision": 0.09486404833836858,
+        "recall": 0.4658753709198813,
+        "false_alarm_rate": 0.004201916388034917,
+        "positive_likelihood_ratio": 110.87211831403296,
+        "lift": 100.44920437125158,
+        "base_rate": 0.0009443982053631729
+      },
+      "migrate": {
+        "flagged": 639.0,
+        "caught": 118.0,
+        "precision": 0.18466353677621283,
+        "recall": 0.35014836795252224,
+        "false_alarm_rate": 0.0014614141776810358,
+        "positive_likelihood_ratio": 239.59557345210365,
+        "lift": 195.53567099928952,
+        "base_rate": 0.0009443982053631729
+      },
+      "drain": {
+        "flagged": 226.0,
+        "caught": 65.0,
+        "precision": 0.28761061946902655,
+        "recall": 0.19287833827893175,
+        "false_alarm_rate": 0.0004516078360972107,
+        "positive_likelihood_ratio": 427.0925410546105,
+        "lift": 304.54380137076237,
+        "base_rate": 0.0009443982053631729
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "alive": 356978,
+      "failing": 339,
+      "warn": {
+        "flagged": 5264.0,
+        "caught": 209.0,
+        "precision": 0.03970364741641337,
+        "recall": 0.616519174041298,
+        "false_alarm_rate": 0.014173996674508397,
+        "positive_likelihood_ratio": 43.49649489830158,
+        "lift": 41.809229048426,
+        "base_rate": 0.0009496383530637742
+      },
+      "cordon": {
+        "flagged": 1686.0,
+        "caught": 150.0,
+        "precision": 0.08896797153024912,
+        "recall": 0.4424778761061947,
+        "false_alarm_rate": 0.004306876140859525,
+        "positive_likelihood_ratio": 102.73754378687316,
+        "lift": 93.68616088768516,
+        "base_rate": 0.0009496383530637742
+      },
+      "migrate": {
+        "flagged": 622.0,
+        "caught": 102.0,
+        "precision": 0.1639871382636656,
+        "recall": 0.3008849557522124,
+        "false_alarm_rate": 0.001458057026853485,
+        "positive_likelihood_ratio": 206.36021102791014,
+        "lift": 172.6837777082207,
+        "base_rate": 0.0009496383530637742
+      },
+      "drain": {
+        "flagged": 219.0,
+        "caught": 59.0,
+        "precision": 0.2694063926940639,
+        "recall": 0.17404129793510326,
+        "false_alarm_rate": 0.00044863293133953384,
+        "positive_likelihood_ratio": 387.93696533923304,
+        "lift": 283.69367330720223,
+        "base_rate": 0.0009496383530637742
+      }
+    },
+    {
+      "date": "2026-07-13",
+      "alive": 356632,
+      "failing": 327,
+      "warn": {
+        "flagged": 5251.0,
+        "caught": 203.0,
+        "precision": 0.038659302989906684,
+        "recall": 0.6207951070336392,
+        "false_alarm_rate": 0.014167637277051963,
+        "positive_likelihood_ratio": 43.8178289642672,
+        "lift": 42.16252154096759,
+        "base_rate": 0.0009169115502815227
+      },
+      "cordon": {
+        "flagged": 1651.0,
+        "caught": 145.0,
+        "precision": 0.08782556026650515,
+        "recall": 0.4434250764525994,
+        "false_alarm_rate": 0.004226715875443791,
+        "positive_likelihood_ratio": 104.91007427984292,
+        "lift": 95.78411378888154,
+        "base_rate": 0.0009169115502815227
+      },
+      "migrate": {
+        "flagged": 644.0,
+        "caught": 102.0,
+        "precision": 0.15838509316770186,
+        "recall": 0.3119266055045872,
+        "false_alarm_rate": 0.001521168661680302,
+        "positive_likelihood_ratio": 205.0572124987305,
+        "lift": 172.73759188557753,
+        "base_rate": 0.0009169115502815227
+      },
+      "drain": {
+        "flagged": 224.0,
+        "caught": 56.0,
+        "precision": 0.25,
+        "recall": 0.1712538226299694,
+        "false_alarm_rate": 0.0004715061534359608,
+        "positive_likelihood_ratio": 363.20591233435266,
+        "lift": 272.65443425076455,
+        "base_rate": 0.0009169115502815227
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "alive": 356632,
+      "failing": 343,
+      "warn": {
+        "flagged": 5255.0,
+        "caught": 208.0,
+        "precision": 0.039581351094196006,
+        "recall": 0.6064139941690962,
+        "false_alarm_rate": 0.014165466798020708,
+        "positive_likelihood_ratio": 42.80931951030575,
+        "lift": 41.15445015575892,
+        "base_rate": 0.0009617757239956033
+      },
+      "cordon": {
+        "flagged": 1676.0,
+        "caught": 155.0,
+        "precision": 0.09248210023866349,
+        "recall": 0.4518950437317784,
+        "false_alarm_rate": 0.004269006340358529,
+        "positive_likelihood_ratio": 105.85485419865326,
+        "lift": 96.15765706214297,
+        "base_rate": 0.0009617757239956033
+      },
+      "migrate": {
+        "flagged": 662.0,
+        "caught": 109.0,
+        "precision": 0.1646525679758308,
+        "recall": 0.3177842565597668,
+        "false_alarm_rate": 0.0015521107864682885,
+        "positive_likelihood_ratio": 204.74328207128886,
+        "lift": 171.1964274704271,
+        "base_rate": 0.0009617757239956033
+      },
+      "drain": {
+        "flagged": 233.0,
+        "caught": 62.0,
+        "precision": 0.26609442060085836,
+        "recall": 0.18075801749271136,
+        "false_alarm_rate": 0.0004799474583835033,
+        "positive_likelihood_ratio": 376.6204286225768,
+        "lift": 276.66992830240616,
+        "base_rate": 0.0009617757239956033
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "alive": 357046,
+      "failing": 345,
+      "warn": {
+        "flagged": 5595.0,
+        "caught": 212.0,
+        "precision": 0.037890974084003576,
+        "recall": 0.6144927536231884,
+        "false_alarm_rate": 0.015091070672636186,
+        "positive_likelihood_ratio": 40.718963349460324,
+        "lift": 39.213973138542435,
+        "base_rate": 0.0009662620502680326
+      },
+      "cordon": {
+        "flagged": 1724.0,
+        "caught": 164.0,
+        "precision": 0.0951276102088167,
+        "recall": 0.4753623188405797,
+        "false_alarm_rate": 0.004373410783821744,
+        "positive_likelihood_ratio": 108.69372723894465,
+        "lift": 98.44908033222369,
+        "base_rate": 0.0009662620502680326
+      },
+      "migrate": {
+        "flagged": 681.0,
+        "caught": 119.0,
+        "precision": 0.17474302496328928,
+        "recall": 0.34492753623188405,
+        "false_alarm_rate": 0.0015755492695562951,
+        "positive_likelihood_ratio": 218.925261746351,
+        "lift": 180.84434229287706,
+        "base_rate": 0.0009662620502680326
+      },
+      "drain": {
+        "flagged": 252.0,
+        "caught": 67.0,
+        "precision": 0.26587301587301587,
+        "recall": 0.19420289855072465,
+        "false_alarm_rate": 0.0005186416634660402,
+        "positive_likelihood_ratio": 374.4452330591461,
+        "lift": 275.15622268230965,
+        "base_rate": 0.0009662620502680326
+      }
+    },
+    {
+      "date": "2026-07-16",
+      "alive": 356921,
+      "failing": 328,
+      "warn": {
+        "flagged": 5403.0,
+        "caught": 198.0,
+        "precision": 0.036646307606885066,
+        "recall": 0.6036585365853658,
+        "false_alarm_rate": 0.014596472729414205,
+        "positive_likelihood_ratio": 41.35646657763408,
+        "lift": 39.87755108950312,
+        "base_rate": 0.0009189708647011523
+      },
+      "cordon": {
+        "flagged": 1665.0,
+        "caught": 146.0,
+        "precision": 0.08768768768768768,
+        "recall": 0.4451219512195122,
+        "false_alarm_rate": 0.0042597583239155,
+        "positive_likelihood_ratio": 104.49464907914385,
+        "lift": 95.41944261334505,
+        "base_rate": 0.0009189708647011523
+      },
+      "migrate": {
+        "flagged": 652.0,
+        "caught": 103.0,
+        "precision": 0.1579754601226994,
+        "recall": 0.31402439024390244,
+        "false_alarm_rate": 0.0015395703224684724,
+        "positive_likelihood_ratio": 203.96885134834957,
+        "lift": 171.90475366601825,
+        "base_rate": 0.0009189708647011523
+      },
+      "drain": {
+        "flagged": 228.0,
+        "caught": 50.0,
+        "precision": 0.21929824561403508,
+        "recall": 0.1524390243902439,
+        "false_alarm_rate": 0.000499168519853166,
+        "positive_likelihood_ratio": 305.3858933954508,
+        "lift": 238.63460098416772,
+        "base_rate": 0.0009189708647011523
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "alive": 356374,
+      "failing": 325,
+      "warn": {
+        "flagged": 5344.0,
+        "caught": 198.0,
+        "precision": 0.037050898203592815,
+        "recall": 0.6092307692307692,
+        "false_alarm_rate": 0.014453066853157852,
+        "positive_likelihood_ratio": 42.152352536697656,
+        "lift": 40.62762091202211,
+        "base_rate": 0.0009119632745374242
+      },
+      "cordon": {
+        "flagged": 1672.0,
+        "caught": 149.0,
+        "precision": 0.08911483253588516,
+        "recall": 0.4584615384615385,
+        "false_alarm_rate": 0.00427750113046238,
+        "positive_likelihood_ratio": 107.17975857366534,
+        "lift": 97.71756716967242,
+        "base_rate": 0.0009119632745374242
+      },
+      "migrate": {
+        "flagged": 648.0,
+        "caught": 103.0,
+        "precision": 0.15895061728395063,
+        "recall": 0.3169230769230769,
+        "false_alarm_rate": 0.0015306881917938261,
+        "positive_likelihood_ratio": 207.04613690896258,
+        "lift": 174.29497625830962,
+        "base_rate": 0.0009119632745374242
+      },
+      "drain": {
+        "flagged": 222.0,
+        "caught": 52.0,
+        "precision": 0.23423423423423423,
+        "recall": 0.16,
+        "false_alarm_rate": 0.00047746237175220265,
+        "positive_likelihood_ratio": 335.1049411764706,
+        "lift": 256.84612612612614,
+        "base_rate": 0.0009119632745374242
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "alive": 356233,
+      "failing": 316,
+      "warn": {
+        "flagged": 5355.0,
+        "caught": 193.0,
+        "precision": 0.036041083099906626,
+        "recall": 0.6107594936708861,
+        "false_alarm_rate": 0.014503381406339118,
+        "positive_likelihood_ratio": 42.11152396529655,
+        "lift": 40.62982011369948,
+        "base_rate": 0.0008870598737343256
+      },
+      "cordon": {
+        "flagged": 1624.0,
+        "caught": 140.0,
+        "precision": 0.08620689655172414,
+        "recall": 0.4430379746835443,
+        "false_alarm_rate": 0.004169511431035887,
+        "positive_likelihood_ratio": 106.25656794841174,
+        "lift": 97.1827258838935,
+        "base_rate": 0.0008870598737343256
+      },
+      "migrate": {
+        "flagged": 657.0,
+        "caught": 103.0,
+        "precision": 0.1567732115677321,
+        "recall": 0.3259493670886076,
+        "false_alarm_rate": 0.0015565426770848259,
+        "positive_likelihood_ratio": 209.4059943791985,
+        "lift": 176.73351733040477,
+        "base_rate": 0.0008870598737343256
+      },
+      "drain": {
+        "flagged": 211.0,
+        "caught": 46.0,
+        "precision": 0.21800947867298578,
+        "recall": 0.14556962025316456,
+        "false_alarm_rate": 0.0004635912305397045,
+        "positive_likelihood_ratio": 314.0042577675489,
+        "lift": 245.76636270922072,
+        "base_rate": 0.0008870598737343256
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "alive": 357333,
+      "failing": 305,
+      "warn": {
+        "flagged": 5340.0,
+        "caught": 175.0,
+        "precision": 0.03277153558052434,
+        "recall": 0.5737704918032787,
+        "false_alarm_rate": 0.0144666524754361,
+        "positive_likelihood_ratio": 39.66159363940774,
+        "lift": 38.39459384785411,
+        "base_rate": 0.0008535455723372876
+      },
+      "cordon": {
+        "flagged": 1631.0,
+        "caught": 131.0,
+        "precision": 0.08031882280809319,
+        "recall": 0.42950819672131146,
+        "false_alarm_rate": 0.004201351154531297,
+        "positive_likelihood_ratio": 102.23096830601092,
+        "lift": 94.10021609994872,
+        "base_rate": 0.0008535455723372876
+      },
+      "migrate": {
+        "flagged": 633.0,
+        "caught": 91.0,
+        "precision": 0.14375987361769352,
+        "recall": 0.2983606557377049,
+        "false_alarm_rate": 0.001518088217170642,
+        "positive_likelihood_ratio": 196.53709999395076,
+        "lift": 168.42671121125008,
+        "base_rate": 0.0008535455723372876
+      },
+      "drain": {
+        "flagged": 194.0,
+        "caught": 40.0,
+        "precision": 0.20618556701030927,
+        "recall": 0.13114754098360656,
+        "false_alarm_rate": 0.00043133871853187985,
+        "positive_likelihood_ratio": 304.04769001490314,
+        "lift": 241.56363021801587,
+        "base_rate": 0.0008535455723372876
+      }
+    },
+    {
+      "date": "2026-07-20",
+      "alive": 358881,
+      "failing": 308,
+      "warn": {
+        "flagged": 5463.0,
+        "caught": 181.0,
+        "precision": 0.03313197876624565,
+        "recall": 0.5876623376623377,
+        "false_alarm_rate": 0.014730612734366502,
+        "positive_likelihood_ratio": 39.89395066311954,
+        "lift": 38.60531711561365,
+        "base_rate": 0.0008582231993334838
+      },
+      "cordon": {
+        "flagged": 1632.0,
+        "caught": 132.0,
+        "precision": 0.08088235294117647,
+        "recall": 0.42857142857142855,
+        "false_alarm_rate": 0.004183248599308928,
+        "positive_likelihood_ratio": 102.44942857142856,
+        "lift": 94.24396008403362,
+        "base_rate": 0.0008582231993334838
+      },
+      "migrate": {
+        "flagged": 634.0,
+        "caught": 102.0,
+        "precision": 0.1608832807570978,
+        "recall": 0.33116883116883117,
+        "false_alarm_rate": 0.0014836588365548995,
+        "positive_likelihood_ratio": 223.21090469680698,
+        "lift": 187.46088532918185,
+        "base_rate": 0.0008582231993334838
+      },
+      "drain": {
+        "flagged": 204.0,
+        "caught": 46.0,
+        "precision": 0.22549019607843138,
+        "recall": 0.14935064935064934,
+        "false_alarm_rate": 0.000440635519127207,
+        "positive_likelihood_ratio": 338.9437366431037,
+        "lift": 262.7407372039725,
+        "base_rate": 0.0008582231993334838
+      }
+    },
+    {
+      "date": "2026-07-21",
+      "alive": 358617,
+      "failing": 318,
+      "warn": {
+        "flagged": 5350.0,
+        "caught": 192.0,
+        "precision": 0.03588785046728972,
+        "recall": 0.6037735849056604,
+        "false_alarm_rate": 0.014395797922963782,
+        "positive_likelihood_ratio": 41.94096000351167,
+        "lift": 40.47167695291836,
+        "base_rate": 0.000886739892420047
+      },
+      "cordon": {
+        "flagged": 1625.0,
+        "caught": 142.0,
+        "precision": 0.08738461538461538,
+        "recall": 0.44654088050314467,
+        "false_alarm_rate": 0.0041390012252336735,
+        "positive_likelihood_ratio": 107.8861435896131,
+        "lift": 98.54593904208998,
+        "base_rate": 0.000886739892420047
+      },
+      "migrate": {
+        "flagged": 629.0,
+        "caught": 103.0,
+        "precision": 0.16375198728139906,
+        "recall": 0.3238993710691824,
+        "false_alarm_rate": 0.0014680476361921188,
+        "positive_likelihood_ratio": 220.6327390774087,
+        "lift": 184.66744158142606,
+        "base_rate": 0.000886739892420047
+      },
+      "drain": {
+        "flagged": 212.0,
+        "caught": 51.0,
+        "precision": 0.24056603773584906,
+        "recall": 0.16037735849056603,
+        "false_alarm_rate": 0.00044934537913865236,
+        "positive_likelihood_ratio": 356.9133364584554,
+        "lift": 271.2926753292987,
+        "base_rate": 0.000886739892420047
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "alive": 358814,
+      "failing": 318,
+      "warn": {
+        "flagged": 5370.0,
+        "caught": 189.0,
+        "precision": 0.03519553072625698,
+        "recall": 0.5943396226415094,
+        "false_alarm_rate": 0.014452044095331608,
+        "positive_likelihood_ratio": 41.12495220198621,
+        "lift": 39.71273321387161,
+        "base_rate": 0.0008862530447529918
+      },
+      "cordon": {
+        "flagged": 1664.0,
+        "caught": 139.0,
+        "precision": 0.08353365384615384,
+        "recall": 0.4371069182389937,
+        "false_alarm_rate": 0.004253882888512006,
+        "positive_likelihood_ratio": 102.75480771213527,
+        "lift": 94.2548568275278,
+        "base_rate": 0.0008862530447529918
+      },
+      "migrate": {
+        "flagged": 677.0,
+        "caught": 99.0,
+        "precision": 0.14623338257016247,
+        "recall": 0.3113207547169811,
+        "false_alarm_rate": 0.0016122913505311077,
+        "positive_likelihood_ratio": 193.09211986681464,
+        "lift": 165.0018394136172,
+        "base_rate": 0.0008862530447529918
+      },
+      "drain": {
+        "flagged": 230.0,
+        "caught": 53.0,
+        "precision": 0.23043478260869565,
+        "recall": 0.16666666666666666,
+        "false_alarm_rate": 0.000493729358207623,
+        "positive_likelihood_ratio": 337.56685499058375,
+        "lift": 260.0101449275362,
+        "base_rate": 0.0008862530447529918
+      }
+    },
+    {
+      "date": "2026-07-23",
+      "alive": 359224,
+      "failing": 309,
+      "warn": {
+        "flagged": 5457.0,
+        "caught": 188.0,
+        "precision": 0.034451163643027305,
+        "recall": 0.6084142394822006,
+        "false_alarm_rate": 0.014680356073164955,
+        "positive_likelihood_ratio": 41.444106426979324,
+        "lift": 40.05075989806745,
+        "base_rate": 0.000860187515310781
+      },
+      "cordon": {
+        "flagged": 1733.0,
+        "caught": 133.0,
+        "precision": 0.07674552798615118,
+        "recall": 0.43042071197411,
+        "false_alarm_rate": 0.004457879999442765,
+        "positive_likelihood_ratio": 96.55278114886731,
+        "lift": 89.21953250905234,
+        "base_rate": 0.000860187515310781
+      },
+      "migrate": {
+        "flagged": 681.0,
+        "caught": 92.0,
+        "precision": 0.13509544787077826,
+        "recall": 0.2977346278317152,
+        "false_alarm_rate": 0.0016410570747948678,
+        "positive_likelihood_ratio": 181.428563579321,
+        "lift": 157.0534859738914,
+        "base_rate": 0.000860187515310781
+      },
+      "drain": {
+        "flagged": 234.0,
+        "caught": 45.0,
+        "precision": 0.19230769230769232,
+        "recall": 0.14563106796116504,
+        "false_alarm_rate": 0.0005265870749341766,
+        "positive_likelihood_ratio": 276.55648019725686,
+        "lift": 223.56484939009212,
+        "base_rate": 0.000860187515310781
+      }
+    },
+    {
+      "date": "2026-07-24",
+      "alive": 359510,
+      "failing": 306,
+      "warn": {
+        "flagged": 5438.0,
+        "caught": 180.0,
+        "precision": 0.03310040456050018,
+        "recall": 0.5882352941176471,
+        "false_alarm_rate": 0.014637921626707942,
+        "positive_likelihood_ratio": 40.18571140894547,
+        "lift": 38.88864850831837,
+        "base_rate": 0.0008511585213206865
+      },
+      "cordon": {
+        "flagged": 1727.0,
+        "caught": 129.0,
+        "precision": 0.07469600463231037,
+        "recall": 0.4215686274509804,
+        "false_alarm_rate": 0.004448725515306066,
+        "positive_likelihood_ratio": 94.76166286289234,
+        "lift": 87.75804125935262,
+        "base_rate": 0.0008511585213206865
+      },
+      "migrate": {
+        "flagged": 710.0,
+        "caught": 94.0,
+        "precision": 0.1323943661971831,
+        "recall": 0.30718954248366015,
+        "false_alarm_rate": 0.0017149029520829389,
+        "positive_likelihood_ratio": 179.1294032764621,
+        "lift": 155.54607382859245,
+        "base_rate": 0.0008511585213206865
+      },
+      "drain": {
+        "flagged": 243.0,
+        "caught": 47.0,
+        "precision": 0.1934156378600823,
+        "recall": 0.15359477124183007,
+        "false_alarm_rate": 0.000545650939299117,
+        "positive_likelihood_ratio": 281.4890622915833,
+        "lift": 227.23809139568039,
+        "base_rate": 0.0008511585213206865
+      }
+    },
+    {
+      "date": "2026-07-25",
+      "alive": 359295,
+      "failing": 294,
+      "warn": {
+        "flagged": 5328.0,
+        "caught": 164.0,
+        "precision": 0.03078078078078078,
+        "recall": 0.5578231292517006,
+        "false_alarm_rate": 0.01438436104634806,
+        "positive_likelihood_ratio": 38.779833699552626,
+        "lift": 37.61694092051235,
+        "base_rate": 0.0008182691103410846
+      },
+      "cordon": {
+        "flagged": 1684.0,
+        "caught": 123.0,
+        "precision": 0.07304038004750593,
+        "recall": 0.41836734693877553,
+        "false_alarm_rate": 0.00434817730312729,
+        "positive_likelihood_ratio": 96.21671743649414,
+        "lift": 89.26205220805662,
+        "base_rate": 0.0008182691103410846
+      },
+      "migrate": {
+        "flagged": 684.0,
+        "caught": 83.0,
+        "precision": 0.12134502923976608,
+        "recall": 0.282312925170068,
+        "false_alarm_rate": 0.0016740900443174252,
+        "positive_likelihood_ratio": 168.6366430099494,
+        "lift": 148.29476966225084,
+        "base_rate": 0.0008182691103410846
+      },
+      "drain": {
+        "flagged": 226.0,
+        "caught": 40.0,
+        "precision": 0.17699115044247787,
+        "recall": 0.1360544217687075,
+        "false_alarm_rate": 0.0005181044063944112,
+        "positive_likelihood_ratio": 262.60039499670836,
+        "lift": 216.2994401300343,
+        "base_rate": 0.0008182691103410846
+      }
+    },
+    {
+      "date": "2026-07-26",
+      "alive": 359175,
+      "failing": 293,
+      "warn": {
+        "flagged": 5316.0,
+        "caught": 166.0,
+        "precision": 0.031226486079759218,
+        "recall": 0.5665529010238908,
+        "false_alarm_rate": 0.014350120652470728,
+        "positive_likelihood_ratio": 39.480706451506016,
+        "lift": 38.27908920715876,
+        "base_rate": 0.0008157583350734322
+      },
+      "cordon": {
+        "flagged": 1654.0,
+        "caught": 118.0,
+        "precision": 0.07134220072551391,
+        "recall": 0.40273037542662116,
+        "false_alarm_rate": 0.004279958314989328,
+        "positive_likelihood_ratio": 94.09679856370875,
+        "lift": 87.45506807367391,
+        "base_rate": 0.0008157583350734322
+      },
+      "migrate": {
+        "flagged": 651.0,
+        "caught": 80.0,
+        "precision": 0.1228878648233487,
+        "recall": 0.27303754266211605,
+        "false_alarm_rate": 0.0015910522121477255,
+        "positive_likelihood_ratio": 171.6081600449484,
+        "lift": 150.64248753558454,
+        "base_rate": 0.0008157583350734322
+      },
+      "drain": {
+        "flagged": 202.0,
+        "caught": 37.0,
+        "precision": 0.18316831683168316,
+        "recall": 0.12627986348122866,
+        "false_alarm_rate": 0.0004597611471179942,
+        "positive_likelihood_ratio": 274.66406039921395,
+        "lift": 224.53747507856588,
+        "base_rate": 0.0008157583350734322
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "alive": 359437,
+      "failing": 290,
+      "warn": {
+        "flagged": 5266.0,
+        "caught": 163.0,
+        "precision": 0.030953285225977973,
+        "recall": 0.5620689655172414,
+        "false_alarm_rate": 0.014208666646247915,
+        "positive_likelihood_ratio": 39.55817808321002,
+        "lift": 38.36467579920636,
+        "base_rate": 0.000806817328210507
+      },
+      "cordon": {
+        "flagged": 1617.0,
+        "caught": 114.0,
+        "precision": 0.07050092764378478,
+        "recall": 0.3931034482758621,
+        "false_alarm_rate": 0.004184915925790832,
+        "positive_likelihood_ratio": 93.93341592676717,
+        "lift": 87.38152389482438,
+        "base_rate": 0.000806817328210507
+      },
+      "migrate": {
+        "flagged": 634.0,
+        "caught": 81.0,
+        "precision": 0.1277602523659306,
+        "recall": 0.2793103448275862,
+        "false_alarm_rate": 0.001539759485670213,
+        "positive_likelihood_ratio": 181.39868429257345,
+        "lift": 158.35090286087242,
+        "base_rate": 0.000806817328210507
+      },
+      "drain": {
+        "flagged": 221.0,
+        "caught": 44.0,
+        "precision": 0.19909502262443438,
+        "recall": 0.15172413793103448,
+        "false_alarm_rate": 0.0004928344104224733,
+        "positive_likelihood_ratio": 307.8602766413403,
+        "lift": 246.76592292089248,
+        "base_rate": 0.000806817328210507
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "alive": 359230,
+      "failing": 306,
+      "warn": {
+        "flagged": 5206.0,
+        "caught": 175.0,
+        "precision": 0.03361505954667691,
+        "recall": 0.5718954248366013,
+        "false_alarm_rate": 0.014016894941547514,
+        "positive_likelihood_ratio": 40.800435989674476,
+        "lift": 39.46254196389786,
+        "base_rate": 0.0008518219525095342
+      },
+      "cordon": {
+        "flagged": 1626.0,
+        "caught": 117.0,
+        "precision": 0.07195571955719557,
+        "recall": 0.38235294117647056,
+        "false_alarm_rate": 0.004204232650923315,
+        "positive_likelihood_ratio": 90.94476279577438,
+        "lift": 84.47272266840315,
+        "base_rate": 0.0008518219525095342
+      },
+      "migrate": {
+        "flagged": 648.0,
+        "caught": 90.0,
+        "precision": 0.1388888888888889,
+        "recall": 0.29411764705882354,
+        "false_alarm_rate": 0.0015546466661465936,
+        "positive_likelihood_ratio": 189.18616909129244,
+        "lift": 163.04920116194629,
+        "base_rate": 0.0008518219525095342
+      },
+      "drain": {
+        "flagged": 215.0,
+        "caught": 43.0,
+        "precision": 0.2,
+        "recall": 0.14052287581699346,
+        "false_alarm_rate": 0.0004792100834717099,
+        "positive_likelihood_ratio": 293.23856209150324,
+        "lift": 234.79084967320264,
+        "base_rate": 0.0008518219525095342
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "alive": 359159,
+      "failing": 323,
+      "warn": {
+        "flagged": 5240.0,
+        "caught": 181.0,
+        "precision": 0.03454198473282443,
+        "recall": 0.5603715170278638,
+        "false_alarm_rate": 0.01409836248313993,
+        "positive_likelihood_ratio": 39.747276869778716,
+        "lift": 38.4088690237043,
+        "base_rate": 0.000899323141004402
+      },
+      "cordon": {
+        "flagged": 1640.0,
+        "caught": 129.0,
+        "precision": 0.07865853658536585,
+        "recall": 0.3993808049535604,
+        "false_alarm_rate": 0.004210837262704968,
+        "positive_likelihood_ratio": 94.84593681423944,
+        "lift": 87.46415275994865,
+        "base_rate": 0.000899323141004402
+      },
+      "migrate": {
+        "flagged": 673.0,
+        "caught": 102.0,
+        "precision": 0.1515601783060921,
+        "recall": 0.3157894736842105,
+        "false_alarm_rate": 0.0015912561727362917,
+        "positive_likelihood_ratio": 198.4529449718868,
+        "lift": 168.52694142488463,
+        "base_rate": 0.000899323141004402
+      },
+      "drain": {
+        "flagged": 243.0,
+        "caught": 55.0,
+        "precision": 0.22633744855967078,
+        "recall": 0.17027863777089783,
+        "false_alarm_rate": 0.0005239162179937353,
+        "positive_likelihood_ratio": 325.01119820828666,
+        "lift": 251.67533030106128,
+        "base_rate": 0.000899323141004402
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "alive": 358545,
+      "failing": 316,
+      "warn": {
+        "flagged": 5200.0,
+        "caught": 174.0,
+        "precision": 0.03346153846153846,
+        "recall": 0.5506329113924051,
+        "false_alarm_rate": 0.014030131563887905,
+        "positive_likelihood_ratio": 39.24645388284717,
+        "lift": 37.96666869522882,
+        "base_rate": 0.0008813398597107755
+      },
+      "cordon": {
+        "flagged": 1615.0,
+        "caught": 120.0,
+        "precision": 0.07430340557275542,
+        "recall": 0.379746835443038,
+        "false_alarm_rate": 0.004173308135298929,
+        "positive_likelihood_ratio": 90.99420007620338,
+        "lift": 84.30732452874554,
+        "base_rate": 0.0008813398597107755
+      },
+      "migrate": {
+        "flagged": 617.0,
+        "caught": 88.0,
+        "precision": 0.1426256077795786,
+        "recall": 0.27848101265822783,
+        "false_alarm_rate": 0.0014767090324903902,
+        "positive_likelihood_ratio": 188.58218276662438,
+        "lift": 161.8281599409146,
+        "base_rate": 0.0008813398597107755
+      },
+      "drain": {
+        "flagged": 208.0,
+        "caught": 47.0,
+        "precision": 0.22596153846153846,
+        "recall": 0.14873417721518986,
+        "false_alarm_rate": 0.0004494331838014231,
+        "positive_likelihood_ratio": 330.9372395628587,
+        "lift": 256.38411331548195,
+        "base_rate": 0.0008813398597107755
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "alive": 358944,
+      "failing": 329,
+      "warn": {
+        "flagged": 5296.0,
+        "caught": 185.0,
+        "precision": 0.03493202416918429,
+        "recall": 0.5623100303951368,
+        "false_alarm_rate": 0.01425205303737992,
+        "positive_likelihood_ratio": 39.4546686656529,
+        "lift": 38.11136925040634,
+        "base_rate": 0.0009165775162699474
+      },
+      "cordon": {
+        "flagged": 1688.0,
+        "caught": 132.0,
+        "precision": 0.07819905213270142,
+        "recall": 0.4012158054711246,
+        "false_alarm_rate": 0.004338914992401322,
+        "positive_likelihood_ratio": 92.46915557778108,
+        "lift": 85.31635431222,
+        "base_rate": 0.0009165775162699474
+      },
+      "migrate": {
+        "flagged": 667.0,
+        "caught": 96.0,
+        "precision": 0.14392803598200898,
+        "recall": 0.2917933130699088,
+        "false_alarm_rate": 0.0015922367999107677,
+        "positive_likelihood_ratio": 183.25999819013197,
+        "lift": 157.02767461254174,
+        "base_rate": 0.0009165775162699474
+      },
+      "drain": {
+        "flagged": 234.0,
+        "caught": 52.0,
+        "precision": 0.2222222222222222,
+        "recall": 0.1580547112462006,
+        "false_alarm_rate": 0.0005075080518104374,
+        "positive_likelihood_ratio": 311.43291359096827,
+        "lift": 242.4478216818642,
+        "base_rate": 0.0009165775162699474
+      }
+    },
+    {
+      "date": "2026-08-01",
+      "alive": 358692,
+      "failing": 319,
+      "warn": {
+        "flagged": 5386.0,
+        "caught": 176.0,
+        "precision": 0.032677311548458966,
+        "recall": 0.5517241379310345,
+        "false_alarm_rate": 0.014537925569169552,
+        "positive_likelihood_ratio": 37.950678403600506,
+        "lift": 36.743229573479134,
+        "base_rate": 0.000889342388455834
+      },
+      "cordon": {
+        "flagged": 1681.0,
+        "caught": 129.0,
+        "precision": 0.07674003569303986,
+        "recall": 0.4043887147335423,
+        "false_alarm_rate": 0.004330683394117302,
+        "positive_likelihood_ratio": 93.37757529974469,
+        "lift": 86.28851687400581,
+        "base_rate": 0.000889342388455834
+      },
+      "migrate": {
+        "flagged": 647.0,
+        "caught": 93.0,
+        "precision": 0.1437403400309119,
+        "recall": 0.29153605015673983,
+        "false_alarm_rate": 0.0015458753868176453,
+        "positive_likelihood_ratio": 188.58961895816122,
+        "lift": 161.62542334284592,
+        "base_rate": 0.000889342388455834
+      },
+      "drain": {
+        "flagged": 222.0,
+        "caught": 51.0,
+        "precision": 0.22972972972972974,
+        "recall": 0.15987460815047022,
+        "false_alarm_rate": 0.00047715648221266667,
+        "positive_likelihood_ratio": 335.05697629654077,
+        "lift": 258.3141574176057,
+        "base_rate": 0.000889342388455834
+      }
+    },
+    {
+      "date": "2026-08-02",
+      "alive": 358483,
+      "failing": 316,
+      "warn": {
+        "flagged": 5326.0,
+        "caught": 168.0,
+        "precision": 0.031543372136687946,
+        "recall": 0.5316455696202531,
+        "false_alarm_rate": 0.014401103395901912,
+        "positive_likelihood_ratio": 36.917002468820705,
+        "lift": 35.78405909391236,
+        "base_rate": 0.0008814922883372433
+      },
+      "cordon": {
+        "flagged": 1601.0,
+        "caught": 117.0,
+        "precision": 0.0730793254216115,
+        "recall": 0.370253164556962,
+        "false_alarm_rate": 0.004143318619526645,
+        "positive_likelihood_ratio": 89.3614994540926,
+        "lift": 82.90410068074543,
+        "base_rate": 0.0008814922883372433
+      },
+      "migrate": {
+        "flagged": 630.0,
+        "caught": 83.0,
+        "precision": 0.13174603174603175,
+        "recall": 0.2626582278481013,
+        "false_alarm_rate": 0.001527220542372692,
+        "positive_likelihood_ratio": 171.98447805058663,
+        "lift": 149.4579515772554,
+        "base_rate": 0.0008814922883372433
+      },
+      "drain": {
+        "flagged": 199.0,
+        "caught": 46.0,
+        "precision": 0.23115577889447236,
+        "recall": 0.14556962025316456,
+        "false_alarm_rate": 0.0004271750328757256,
+        "positive_likelihood_ratio": 340.77277240009926,
+        "lift": 262.23233254882007,
+        "base_rate": 0.0008814922883372433
+      }
+    },
+    {
+      "date": "2026-08-03",
+      "alive": 358635,
+      "failing": 317,
+      "warn": {
+        "flagged": 5384.0,
+        "caught": 177.0,
+        "precision": 0.03287518573551263,
+        "recall": 0.5583596214511041,
+        "false_alarm_rate": 0.014531784615899844,
+        "positive_likelihood_ratio": 38.423334518747204,
+        "lift": 37.193035445601176,
+        "base_rate": 0.0008839070364019128
+      },
+      "cordon": {
+        "flagged": 1653.0,
+        "caught": 121.0,
+        "precision": 0.07320024198427103,
+        "recall": 0.38170347003154576,
+        "false_alarm_rate": 0.004275531790197534,
+        "positive_likelihood_ratio": 89.27625585820066,
+        "lift": 82.81441256791496,
+        "base_rate": 0.0008839070364019128
+      },
+      "migrate": {
+        "flagged": 605.0,
+        "caught": 86.0,
+        "precision": 0.14214876033057852,
+        "recall": 0.27129337539432175,
+        "false_alarm_rate": 0.0014484340725277546,
+        "positive_likelihood_ratio": 187.30115546154641,
+        "lift": 160.8186771645332,
+        "base_rate": 0.0008839070364019128
+      },
+      "drain": {
+        "flagged": 184.0,
+        "caught": 37.0,
+        "precision": 0.20108695652173914,
+        "recall": 0.1167192429022082,
+        "false_alarm_rate": 0.0004102501130280924,
+        "positive_likelihood_ratio": 284.5075216206356,
+        "lift": 227.49785694692088,
+        "base_rate": 0.0008839070364019128
+      }
+    },
+    {
+      "date": "2026-08-04",
+      "alive": 359016,
+      "failing": 331,
+      "warn": {
+        "flagged": 5455.0,
+        "caught": 187.0,
+        "precision": 0.034280476626947755,
+        "recall": 0.5649546827794562,
+        "false_alarm_rate": 0.014686981613393367,
+        "positive_likelihood_ratio": 38.46635732588254,
+        "lift": 37.181992739275756,
+        "base_rate": 0.0009219644806916684
+      },
+      "cordon": {
+        "flagged": 1646.0,
+        "caught": 130.0,
+        "precision": 0.07897934386391252,
+        "recall": 0.39274924471299094,
+        "false_alarm_rate": 0.0042265497581443325,
+        "positive_likelihood_ratio": 92.92431585744008,
+        "lift": 85.66419370588041,
+        "base_rate": 0.0009219644806916684
+      },
+      "migrate": {
+        "flagged": 592.0,
+        "caught": 93.0,
+        "precision": 0.1570945945945946,
+        "recall": 0.2809667673716012,
+        "false_alarm_rate": 0.0013911928293628114,
+        "positive_likelihood_ratio": 201.96105201339233,
+        "lift": 170.39115701804522,
+        "base_rate": 0.0009219644806916684
+      },
+      "drain": {
+        "flagged": 184.0,
+        "caught": 47.0,
+        "precision": 0.2554347826086957,
+        "recall": 0.1419939577039275,
+        "false_alarm_rate": 0.000381950736718848,
+        "positive_likelihood_ratio": 371.75987386155646,
+        "lift": 277.05490608170237,
+        "base_rate": 0.0009219644806916684
+      }
+    },
+    {
+      "date": "2026-08-05",
+      "alive": 359215,
+      "failing": 330,
+      "warn": {
+        "flagged": 5586.0,
+        "caught": 185.0,
+        "precision": 0.033118510562119584,
+        "recall": 0.5606060606060606,
+        "false_alarm_rate": 0.015049389080067432,
+        "positive_likelihood_ratio": 37.25108425487984,
+        "lift": 36.05050233809632,
+        "base_rate": 0.0009186698773714906
+      },
+      "cordon": {
+        "flagged": 1744.0,
+        "caught": 126.0,
+        "precision": 0.07224770642201835,
+        "recall": 0.38181818181818183,
+        "false_alarm_rate": 0.004508407985845048,
+        "positive_likelihood_ratio": 84.69024609506687,
+        "lift": 78.643817764804,
+        "base_rate": 0.0009186698773714906
+      },
+      "migrate": {
+        "flagged": 593.0,
+        "caught": 91.0,
+        "precision": 0.15345699831365936,
+        "recall": 0.27575757575757576,
+        "false_alarm_rate": 0.001398776766930911,
+        "positive_likelihood_ratio": 197.1419473620669,
+        "lift": 167.04259287648833,
+        "base_rate": 0.0009186698773714906
+      },
+      "drain": {
+        "flagged": 170.0,
+        "caught": 42.0,
+        "precision": 0.24705882352941178,
+        "recall": 0.12727272727272726,
+        "false_alarm_rate": 0.0003566602114883598,
+        "positive_likelihood_ratio": 356.84588068181813,
+        "lift": 268.93101604278075,
+        "base_rate": 0.0009186698773714906
+      }
+    },
+    {
+      "date": "2026-08-06",
+      "alive": 359270,
+      "failing": 330,
+      "warn": {
+        "flagged": 5576.0,
+        "caught": 184.0,
+        "precision": 0.03299856527977044,
+        "recall": 0.5575757575757576,
+        "false_alarm_rate": 0.015022009249456734,
+        "positive_likelihood_ratio": 37.1172556424782,
+        "lift": 35.92543802443372,
+        "base_rate": 0.0009185292398474685
+      },
+      "cordon": {
+        "flagged": 1755.0,
+        "caught": 127.0,
+        "precision": 0.07236467236467237,
+        "recall": 0.38484848484848483,
+        "false_alarm_rate": 0.00453557697665348,
+        "positive_likelihood_ratio": 84.8510535328717,
+        "lift": 78.78319951653286,
+        "base_rate": 0.0009185292398474685
+      },
+      "migrate": {
+        "flagged": 592.0,
+        "caught": 87.0,
+        "precision": 0.14695945945945946,
+        "recall": 0.2636363636363636,
+        "false_alarm_rate": 0.0014069203766646236,
+        "positive_likelihood_ratio": 187.38541854185416,
+        "lift": 159.9943181818182,
+        "base_rate": 0.0009185292398474685
+      },
+      "drain": {
+        "flagged": 159.0,
+        "caught": 37.0,
+        "precision": 0.23270440251572327,
+        "recall": 0.11212121212121212,
+        "false_alarm_rate": 0.00033988967515462195,
+        "positive_likelihood_ratio": 329.87531048186787,
+        "lift": 253.34457785401182,
+        "base_rate": 0.0009185292398474685
+      }
+    },
+    {
+      "date": "2026-08-07",
+      "alive": 358782,
+      "failing": 334,
+      "warn": {
+        "flagged": 5568.0,
+        "caught": 194.0,
+        "precision": 0.03484195402298851,
+        "recall": 0.5808383233532934,
+        "false_alarm_rate": 0.014992411730571798,
+        "positive_likelihood_ratio": 38.74215395037985,
+        "lift": 37.427143557712164,
+        "base_rate": 0.0009309274155336667
+      },
+      "cordon": {
+        "flagged": 1750.0,
+        "caught": 134.0,
+        "precision": 0.07657142857142857,
+        "recall": 0.40119760479041916,
+        "false_alarm_rate": 0.004508324777931527,
+        "positive_likelihood_ratio": 88.9903954467303,
+        "lift": 82.25284516680924,
+        "base_rate": 0.0009309274155336667
+      },
+      "migrate": {
+        "flagged": 614.0,
+        "caught": 96.0,
+        "precision": 0.1563517915309446,
+        "recall": 0.2874251497005988,
+        "false_alarm_rate": 0.0014451189572825067,
+        "positive_likelihood_ratio": 198.8937645943634,
+        "lift": 167.95271996723164,
+        "base_rate": 0.0009309274155336667
+      },
+      "drain": {
+        "flagged": 189.0,
+        "caught": 47.0,
+        "precision": 0.24867724867724866,
+        "recall": 0.1407185628742515,
+        "false_alarm_rate": 0.0003961523010311119,
+        "positive_likelihood_ratio": 355.21329172640634,
+        "lift": 267.1285048949719,
+        "base_rate": 0.0009309274155336667
+      }
+    },
+    {
+      "date": "2026-08-08",
+      "alive": 358672,
+      "failing": 328,
+      "warn": {
+        "flagged": 5521.0,
+        "caught": 193.0,
+        "precision": 0.03495743524723782,
+        "recall": 0.5884146341463414,
+        "false_alarm_rate": 0.014868394615230058,
+        "positive_likelihood_ratio": 39.57485992089651,
+        "lift": 38.2263817530405,
+        "base_rate": 0.0009144845429807735
+      },
+      "cordon": {
+        "flagged": 1730.0,
+        "caught": 132.0,
+        "precision": 0.07630057803468208,
+        "recall": 0.4024390243902439,
+        "false_alarm_rate": 0.004459402138727034,
+        "positive_likelihood_ratio": 90.24506242559296,
+        "lift": 83.43561257577893,
+        "base_rate": 0.0009144845429807735
+      },
+      "migrate": {
+        "flagged": 592.0,
+        "caught": 89.0,
+        "precision": 0.15033783783783783,
+        "recall": 0.27134146341463417,
+        "false_alarm_rate": 0.00140367914629518,
+        "positive_likelihood_ratio": 193.30732677108085,
+        "lift": 164.39625906394198,
+        "base_rate": 0.0009144845429807735
+      },
+      "drain": {
+        "flagged": 184.0,
+        "caught": 49.0,
+        "precision": 0.266304347826087,
+        "recall": 0.14939024390243902,
+        "false_alarm_rate": 0.00037673297166968055,
+        "positive_likelihood_ratio": 396.5414634146341,
+        "lift": 291.207051961824,
+        "base_rate": 0.0009144845429807735
+      }
+    },
+    {
+      "date": "2026-08-09",
+      "alive": 358621,
+      "failing": 328,
+      "warn": {
+        "flagged": 5595.0,
+        "caught": 190.0,
+        "precision": 0.03395889186773905,
+        "recall": 0.5792682926829268,
+        "false_alarm_rate": 0.015085418916919951,
+        "positive_likelihood_ratio": 38.39921820356039,
+        "lift": 37.129182196647704,
+        "base_rate": 0.0009146145931219868
+      },
+      "cordon": {
+        "flagged": 1754.0,
+        "caught": 131.0,
+        "precision": 0.07468643101482327,
+        "recall": 0.39939024390243905,
+        "false_alarm_rate": 0.004529812192814261,
+        "positive_likelihood_ratio": 88.16927212479149,
+        "lift": 81.65891029563089,
+        "base_rate": 0.0009146145931219868
+      },
+      "migrate": {
+        "flagged": 585.0,
+        "caught": 95.0,
+        "precision": 0.1623931623931624,
+        "recall": 0.2896341463414634,
+        "false_alarm_rate": 0.0013675957945033814,
+        "positive_likelihood_ratio": 211.7834432553509,
+        "lift": 177.5536533249948,
+        "base_rate": 0.0009146145931219868
+      },
+      "drain": {
+        "flagged": 179.0,
+        "caught": 58.0,
+        "precision": 0.3240223463687151,
+        "recall": 0.17682926829268292,
+        "false_alarm_rate": 0.00033771243088756965,
+        "positive_likelihood_ratio": 523.6090002015723,
+        "lift": 354.2720057228505,
+        "base_rate": 0.0009146145931219868
+      }
+    },
+    {
+      "date": "2026-08-10",
+      "alive": 359425,
+      "failing": 318,
+      "warn": {
+        "flagged": 5548.0,
+        "caught": 174.0,
+        "precision": 0.03136265320836337,
+        "recall": 0.5471698113207547,
+        "false_alarm_rate": 0.014964899041232835,
+        "positive_likelihood_ratio": 36.563548461846345,
+        "lift": 35.44818122457863,
+        "base_rate": 0.0008847464700563399
+      },
+      "cordon": {
+        "flagged": 1692.0,
+        "caught": 122.0,
+        "precision": 0.07210401891252956,
+        "recall": 0.3836477987421384,
+        "false_alarm_rate": 0.004371955990832816,
+        "positive_likelihood_ratio": 87.75198093177903,
+        "lift": 81.49681445797465,
+        "base_rate": 0.0008847464700563399
+      },
+      "migrate": {
+        "flagged": 575.0,
+        "caught": 82.0,
+        "precision": 0.1426086956521739,
+        "recall": 0.2578616352201258,
+        "false_alarm_rate": 0.0013728498748283937,
+        "positive_likelihood_ratio": 187.82944876063632,
+        "lift": 161.18594476346732,
+        "base_rate": 0.0008847464700563399
+      },
+      "drain": {
+        "flagged": 174.0,
+        "caught": 47.0,
+        "precision": 0.27011494252873564,
+        "recall": 0.14779874213836477,
+        "false_alarm_rate": 0.0003536550387488966,
+        "positive_likelihood_ratio": 417.91781805576187,
+        "lift": 305.3020855924239,
+        "base_rate": 0.0008847464700563399
+      }
+    },
+    {
+      "date": "2026-08-11",
+      "alive": 359921,
+      "failing": 298,
+      "warn": {
+        "flagged": 5498.0,
+        "caught": 156.0,
+        "precision": 0.028373954165150966,
+        "recall": 0.5234899328859061,
+        "false_alarm_rate": 0.014854444793575495,
+        "positive_likelihood_ratio": 35.241299164026245,
+        "lift": 34.26973811099094,
+        "base_rate": 0.0008279594688834494
+      },
+      "cordon": {
+        "flagged": 1625.0,
+        "caught": 114.0,
+        "precision": 0.07015384615384615,
+        "recall": 0.3825503355704698,
+        "false_alarm_rate": 0.00420162225441643,
+        "positive_likelihood_ratio": 91.0482457504031,
+        "lift": 84.73101497160557,
+        "base_rate": 0.0008279594688834494
+      },
+      "migrate": {
+        "flagged": 561.0,
+        "caught": 75.0,
+        "precision": 0.13368983957219252,
+        "recall": 0.2516778523489933,
+        "false_alarm_rate": 0.0013514152320624655,
+        "positive_likelihood_ratio": 186.23280719197945,
+        "lift": 161.46906291497686,
+        "base_rate": 0.0008279594688834494
+      },
+      "drain": {
+        "flagged": 165.0,
+        "caught": 38.0,
+        "precision": 0.23030303030303031,
+        "recall": 0.12751677852348994,
+        "false_alarm_rate": 0.00035314760179410104,
+        "positive_likelihood_ratio": 361.086349944512,
+        "lift": 278.1573723815335,
+        "base_rate": 0.0008279594688834494
+      }
+    },
+    {
+      "date": "2026-08-12",
+      "alive": 359869,
+      "failing": 297,
+      "warn": {
+        "flagged": 5539.0,
+        "caught": 160.0,
+        "precision": 0.02888608051994945,
+        "recall": 0.5387205387205387,
+        "false_alarm_rate": 0.014959451792686861,
+        "positive_likelihood_ratio": 36.01205085495846,
+        "lift": 35.00068993479356,
+        "base_rate": 0.0008253003176155768
+      },
+      "cordon": {
+        "flagged": 1643.0,
+        "caught": 104.0,
+        "precision": 0.06329884357881924,
+        "recall": 0.3501683501683502,
+        "false_alarm_rate": 0.004280088549720223,
+        "positive_likelihood_ratio": 81.81334243452503,
+        "lift": 76.69795131268047,
+        "base_rate": 0.0008253003176155768
+      },
+      "migrate": {
+        "flagged": 564.0,
+        "caught": 67.0,
+        "precision": 0.11879432624113476,
+        "recall": 0.2255892255892256,
+        "false_alarm_rate": 0.00138219883639438,
+        "positive_likelihood_ratio": 163.21040044983707,
+        "lift": 143.94072521909402,
+        "base_rate": 0.0008253003176155768
+      },
+      "drain": {
+        "flagged": 156.0,
+        "caught": 32.0,
+        "precision": 0.20512820512820512,
+        "recall": 0.10774410774410774,
+        "false_alarm_rate": 0.000344854438054131,
+        "positive_likelihood_ratio": 312.43358314326053,
+        "lift": 248.54977121643788,
+        "base_rate": 0.0008253003176155768
+      }
+    },
+    {
+      "date": "2026-08-13",
+      "alive": 360133,
+      "failing": 288,
+      "warn": {
+        "flagged": 5507.0,
+        "caught": 163.0,
+        "precision": 0.029598692573088795,
+        "recall": 0.5659722222222222,
+        "false_alarm_rate": 0.014850838555489168,
+        "positive_likelihood_ratio": 38.11045552124917,
+        "lift": 37.01203455702843,
+        "base_rate": 0.0007997045535954772
+      },
+      "cordon": {
+        "flagged": 1634.0,
+        "caught": 109.0,
+        "precision": 0.06670746634026928,
+        "recall": 0.3784722222222222,
+        "false_alarm_rate": 0.004237935777904375,
+        "positive_likelihood_ratio": 89.30579462659381,
+        "lift": 83.41513880388958,
+        "base_rate": 0.0007997045535954772
+      },
+      "migrate": {
+        "flagged": 556.0,
+        "caught": 75.0,
+        "precision": 0.13489208633093525,
+        "recall": 0.2604166666666667,
+        "false_alarm_rate": 0.001336686628965249,
+        "positive_likelihood_ratio": 194.82252685377688,
+        "lift": 168.67740182853717,
+        "base_rate": 0.0007997045535954772
+      },
+      "drain": {
+        "flagged": 165.0,
+        "caught": 41.0,
+        "precision": 0.24848484848484848,
+        "recall": 0.1423611111111111,
+        "false_alarm_rate": 0.0003445928107935361,
+        "positive_likelihood_ratio": 413.1285002240143,
+        "lift": 310.7208122895623,
+        "base_rate": 0.0007997045535954772
+      }
+    },
+    {
+      "date": "2026-08-14",
+      "alive": 359884,
+      "failing": 293,
+      "warn": {
+        "flagged": 5364.0,
+        "caught": 174.0,
+        "precision": 0.03243847874720358,
+        "recall": 0.5938566552901023,
+        "false_alarm_rate": 0.014433064231307234,
+        "positive_likelihood_ratio": 41.14557004478289,
+        "lift": 39.843308824090826,
+        "base_rate": 0.0008141512265063187
+      },
+      "cordon": {
+        "flagged": 1624.0,
+        "caught": 121.0,
+        "precision": 0.07450738916256158,
+        "recall": 0.4129692832764505,
+        "false_alarm_rate": 0.0041797486588930205,
+        "positive_likelihood_ratio": 98.80242018806527,
+        "lift": 91.51541720607274,
+        "base_rate": 0.0008141512265063187
+      },
+      "migrate": {
+        "flagged": 538.0,
+        "caught": 80.0,
+        "precision": 0.14869888475836432,
+        "recall": 0.27303754266211605,
+        "false_alarm_rate": 0.001273669252011313,
+        "positive_likelihood_ratio": 214.37083625199338,
+        "lift": 182.6428308613624,
+        "base_rate": 0.0008141512265063187
+      },
+      "drain": {
+        "flagged": 168.0,
+        "caught": 47.0,
+        "precision": 0.27976190476190477,
+        "recall": 0.16040955631399317,
+        "false_alarm_rate": 0.00033649340500735555,
+        "positive_likelihood_ratio": 476.709361690125,
+        "lift": 343.6240045506257,
+        "base_rate": 0.0008141512265063187
+      }
+    },
+    {
+      "date": "2026-08-15",
+      "alive": 359880,
+      "failing": 296,
+      "warn": {
+        "flagged": 5446.0,
+        "caught": 179.0,
+        "precision": 0.03286816011751744,
+        "recall": 0.6047297297297297,
+        "false_alarm_rate": 0.014647481534217318,
+        "positive_likelihood_ratio": 41.285577204316525,
+        "lift": 39.961464402338436,
+        "base_rate": 0.0008224963876847838
+      },
+      "cordon": {
+        "flagged": 1621.0,
+        "caught": 124.0,
+        "precision": 0.07649599012954966,
+        "recall": 0.4189189189189189,
+        "false_alarm_rate": 0.004163144077600783,
+        "positive_likelihood_ratio": 100.62561158352742,
+        "lift": 93.00465178318355,
+        "base_rate": 0.0008224963876847838
+      },
+      "migrate": {
+        "flagged": 541.0,
+        "caught": 86.0,
+        "precision": 0.1589648798521257,
+        "recall": 0.2905405405405405,
+        "false_alarm_rate": 0.0012653510723502715,
+        "positive_likelihood_ratio": 229.6125928125928,
+        "lift": 193.27121946345608,
+        "base_rate": 0.0008224963876847838
+      },
+      "drain": {
+        "flagged": 169.0,
+        "caught": 48.0,
+        "precision": 0.28402366863905326,
+        "recall": 0.16216216216216217,
+        "false_alarm_rate": 0.00033649995550413814,
+        "positive_likelihood_ratio": 481.90842081751174,
+        "lift": 345.3190468575084,
+        "base_rate": 0.0008224963876847838
+      }
+    },
+    {
+      "date": "2026-08-16",
+      "alive": 359948,
+      "failing": 291,
+      "warn": {
+        "flagged": 5283.0,
+        "caught": 179.0,
+        "precision": 0.03388226386522809,
+        "recall": 0.6151202749140894,
+        "false_alarm_rate": 0.014191298932038025,
+        "positive_likelihood_ratio": 43.34488885477599,
+        "lift": 41.91014815725472,
+        "base_rate": 0.0008084501094602554
+      },
+      "cordon": {
+        "flagged": 1568.0,
+        "caught": 123.0,
+        "precision": 0.0784438775510204,
+        "recall": 0.422680412371134,
+        "false_alarm_rate": 0.004017716880249793,
+        "positive_likelihood_ratio": 105.2041308457889,
+        "lift": 97.02995476541132,
+        "base_rate": 0.0008084501094602554
+      },
+      "migrate": {
+        "flagged": 512.0,
+        "caught": 86.0,
+        "precision": 0.16796875,
+        "recall": 0.29553264604810997,
+        "false_alarm_rate": 0.0011844618622743337,
+        "positive_likelihood_ratio": 249.5079457270542,
+        "lift": 207.76637671821305,
+        "base_rate": 0.0008084501094602554
+      },
+      "drain": {
+        "flagged": 148.0,
+        "caught": 53.0,
+        "precision": 0.3581081081081081,
+        "recall": 0.18213058419243985,
+        "false_alarm_rate": 0.00026414055614098987,
+        "positive_likelihood_ratio": 689.5214686200036,
+        "lift": 442.956348100678,
+        "base_rate": 0.0008084501094602554
+      }
+    },
+    {
+      "date": "2026-08-17",
+      "alive": 360730,
+      "failing": 288,
+      "warn": {
+        "flagged": 5309.0,
+        "caught": 180.0,
+        "precision": 0.033904690148803915,
+        "recall": 0.625,
+        "false_alarm_rate": 0.014229751249854346,
+        "positive_likelihood_ratio": 43.92206083057126,
+        "lift": 42.46680165756263,
+        "base_rate": 0.0007983810606270618
+      },
+      "cordon": {
+        "flagged": 1569.0,
+        "caught": 122.0,
+        "precision": 0.07775653282345443,
+        "recall": 0.4236111111111111,
+        "false_alarm_rate": 0.004014515511510867,
+        "positive_likelihood_ratio": 105.51985909544652,
+        "lift": 97.3927572409886,
+        "base_rate": 0.0007983810606270618
+      },
+      "migrate": {
+        "flagged": 494.0,
+        "caught": 84.0,
+        "precision": 0.1700404858299595,
+        "recall": 0.2916666666666667,
+        "false_alarm_rate": 0.0011374923011191814,
+        "positive_likelihood_ratio": 256.4119918699187,
+        "lift": 212.98161268556007,
+        "base_rate": 0.0007983810606270618
+      },
+      "drain": {
+        "flagged": 145.0,
+        "caught": 48.0,
+        "precision": 0.3310344827586207,
+        "recall": 0.16666666666666666,
+        "false_alarm_rate": 0.00026911403221600144,
+        "positive_likelihood_ratio": 619.3161512027491,
+        "lift": 414.632183908046,
+        "base_rate": 0.0007983810606270618
+      }
+    },
+    {
+      "date": "2026-08-18",
+      "alive": 360857,
+      "failing": 295,
+      "warn": {
+        "flagged": 5277.0,
+        "caught": 189.0,
+        "precision": 0.03581580443433769,
+        "recall": 0.6406779661016949,
+        "false_alarm_rate": 0.0141113040198357,
+        "positive_likelihood_ratio": 45.4017548768788,
+        "lift": 43.8114703076671,
+        "base_rate": 0.0008174983442194554
+      },
+      "cordon": {
+        "flagged": 1539.0,
+        "caught": 126.0,
+        "precision": 0.08187134502923976,
+        "recall": 0.4271186440677966,
+        "false_alarm_rate": 0.003918882189470882,
+        "positive_likelihood_ratio": 108.98991687358306,
+        "lift": 100.14863712954703,
+        "base_rate": 0.0008174983442194554
+      },
+      "migrate": {
+        "flagged": 496.0,
+        "caught": 91.0,
+        "precision": 0.18346774193548387,
+        "recall": 0.30847457627118646,
+        "false_alarm_rate": 0.0011232464874279596,
+        "positive_likelihood_ratio": 274.62767943084333,
+        "lift": 224.42582695462,
+        "base_rate": 0.0008174983442194554
+      },
+      "drain": {
+        "flagged": 142.0,
+        "caught": 55.0,
+        "precision": 0.3873239436619718,
+        "recall": 0.1864406779661017,
+        "false_alarm_rate": 0.00024128998618822838,
+        "positive_likelihood_ratio": 772.6830313656731,
+        "lift": 473.7917164000954,
+        "base_rate": 0.0008174983442194554
+      }
+    },
+    {
+      "date": "2026-08-19",
+      "alive": 360607,
+      "failing": 298,
+      "warn": {
+        "flagged": 5186.0,
+        "caught": 185.0,
+        "precision": 0.03567296567682221,
+        "recall": 0.6208053691275168,
+        "false_alarm_rate": 0.013879753211826516,
+        "positive_likelihood_ratio": 44.72740686761976,
+        "lift": 43.167520583294724,
+        "base_rate": 0.0008263844018557598
+      },
+      "cordon": {
+        "flagged": 1520.0,
+        "caught": 130.0,
+        "precision": 0.08552631578947369,
+        "recall": 0.436241610738255,
+        "false_alarm_rate": 0.003857799832921187,
+        "positive_likelihood_ratio": 113.08041620394958,
+        "lift": 103.49459113387496,
+        "base_rate": 0.0008263844018557598
+      },
+      "migrate": {
+        "flagged": 503.0,
+        "caught": 94.0,
+        "precision": 0.18687872763419483,
+        "recall": 0.31543624161073824,
+        "false_alarm_rate": 0.0011351367853703349,
+        "positive_likelihood_ratio": 277.8839041039694,
+        "lift": 226.14019240263121,
+        "base_rate": 0.0008263844018557598
+      },
+      "drain": {
+        "flagged": 141.0,
+        "caught": 56.0,
+        "precision": 0.3971631205673759,
+        "recall": 0.18791946308724833,
+        "false_alarm_rate": 0.00023590862287647547,
+        "positive_likelihood_ratio": 796.5773391235689,
+        "lift": 480.60336046456285,
+        "base_rate": 0.0008263844018557598
+      }
+    },
+    {
+      "date": "2026-08-20",
+      "alive": 360336,
+      "failing": 296,
+      "warn": {
+        "flagged": 5168.0,
+        "caught": 183.0,
+        "precision": 0.03541021671826625,
+        "recall": 0.6182432432432432,
+        "false_alarm_rate": 0.013845683812909676,
+        "positive_likelihood_ratio": 44.65241670958822,
+        "lift": 43.10667517362564,
+        "base_rate": 0.0008214555303938546
+      },
+      "cordon": {
+        "flagged": 1510.0,
+        "caught": 136.0,
+        "precision": 0.09006622516556291,
+        "recall": 0.4594594594594595,
+        "false_alarm_rate": 0.003816242639706699,
+        "positive_likelihood_ratio": 120.3957669459853,
+        "lift": 109.6422409164131,
+        "base_rate": 0.0008214555303938546
+      },
+      "migrate": {
+        "flagged": 483.0,
+        "caught": 96.0,
+        "precision": 0.19875776397515527,
+        "recall": 0.32432432432432434,
+        "false_alarm_rate": 0.001074880568825686,
+        "positive_likelihood_ratio": 301.73056777707944,
+        "lift": 241.9580325667282,
+        "base_rate": 0.0008214555303938546
+      },
+      "drain": {
+        "flagged": 141.0,
+        "caught": 56.0,
+        "precision": 0.3971631205673759,
+        "recall": 0.1891891891891892,
+        "false_alarm_rate": 0.00023608487945783803,
+        "positive_likelihood_ratio": 801.3608903020668,
+        "lift": 483.4870615296148,
+        "base_rate": 0.0008214555303938546
+      }
+    },
+    {
+      "date": "2026-08-21",
+      "alive": 360257,
+      "failing": 286,
+      "warn": {
+        "flagged": 5130.0,
+        "caught": 176.0,
+        "precision": 0.034307992202729044,
+        "recall": 0.6153846153846154,
+        "false_alarm_rate": 0.013762219734367491,
+        "positive_likelihood_ratio": 44.71550572963572,
+        "lift": 43.21571449992503,
+        "base_rate": 0.0007938777039724419
+      },
+      "cordon": {
+        "flagged": 1456.0,
+        "caught": 128.0,
+        "precision": 0.08791208791208792,
+        "recall": 0.44755244755244755,
+        "false_alarm_rate": 0.0036891860733225734,
+        "positive_likelihood_ratio": 121.3146853146853,
+        "lift": 110.73757012218552,
+        "base_rate": 0.0007938777039724419
+      },
+      "migrate": {
+        "flagged": 468.0,
+        "caught": 91.0,
+        "precision": 0.19444444444444445,
+        "recall": 0.3181818181818182,
+        "false_alarm_rate": 0.0010473065885863028,
+        "positive_likelihood_ratio": 303.8096214130697,
+        "lift": 244.9299728049728,
+        "base_rate": 0.0007938777039724419
+      },
+      "drain": {
+        "flagged": 144.0,
+        "caught": 58.0,
+        "precision": 0.4027777777777778,
+        "recall": 0.20279720279720279,
+        "false_alarm_rate": 0.00023890813426637146,
+        "positive_likelihood_ratio": 848.8501382338591,
+        "lift": 507.3549436674437,
+        "base_rate": 0.0007938777039724419
+      }
+    },
+    {
+      "date": "2026-08-22",
+      "alive": 360121,
+      "failing": 281,
+      "warn": {
+        "flagged": 5235.0,
+        "caught": 170.0,
+        "precision": 0.03247373447946514,
+        "recall": 0.604982206405694,
+        "false_alarm_rate": 0.014075700311249445,
+        "positive_likelihood_ratio": 42.98061148134747,
+        "lift": 41.6173442508166,
+        "base_rate": 0.0007802932903107567
+      },
+      "cordon": {
+        "flagged": 1492.0,
+        "caught": 126.0,
+        "precision": 0.08445040214477212,
+        "recall": 0.4483985765124555,
+        "false_alarm_rate": 0.003796131614050689,
+        "positive_likelihood_ratio": 118.11987098992826,
+        "lift": 108.22905078568498,
+        "base_rate": 0.0007802932903107567
+      },
+      "migrate": {
+        "flagged": 482.0,
+        "caught": 87.0,
+        "precision": 0.18049792531120332,
+        "recall": 0.3096085409252669,
+        "false_alarm_rate": 0.0010977100933748333,
+        "positive_likelihood_ratio": 282.0494616874634,
+        "lift": 231.3206169430457,
+        "base_rate": 0.0007802932903107567
+      },
+      "drain": {
+        "flagged": 132.0,
+        "caught": 50.0,
+        "precision": 0.3787878787878788,
+        "recall": 0.17793594306049823,
+        "false_alarm_rate": 0.00022787905735882614,
+        "positive_likelihood_ratio": 780.8349969620693,
+        "lift": 485.44295265825514,
+        "base_rate": 0.0007802932903107567
+      }
+    },
+    {
+      "date": "2026-08-23",
+      "alive": 360537,
+      "failing": 276,
+      "warn": {
+        "flagged": 5161.0,
+        "caught": 161.0,
+        "precision": 0.031195504747142028,
+        "recall": 0.5833333333333334,
+        "false_alarm_rate": 0.01387882673950275,
+        "positive_likelihood_ratio": 42.03045,
+        "lift": 40.75048440224763,
+        "base_rate": 0.0007655247589013056
+      },
+      "cordon": {
+        "flagged": 1453.0,
+        "caught": 117.0,
+        "precision": 0.0805230557467309,
+        "recall": 0.42391304347826086,
+        "false_alarm_rate": 0.003708422504795135,
+        "positive_likelihood_ratio": 114.31088095548034,
+        "lift": 105.186742571591,
+        "base_rate": 0.0007655247589013056
+      },
+      "migrate": {
+        "flagged": 455.0,
+        "caught": 80.0,
+        "precision": 0.17582417582417584,
+        "recall": 0.2898550724637681,
+        "false_alarm_rate": 0.0010409120054627062,
+        "positive_likelihood_ratio": 278.4626086956522,
+        "lift": 229.67797419971333,
+        "base_rate": 0.0007655247589013056
+      },
+      "drain": {
+        "flagged": 136.0,
+        "caught": 47.0,
+        "precision": 0.34558823529411764,
+        "recall": 0.17028985507246377,
+        "false_alarm_rate": 0.00024704311596314893,
+        "positive_likelihood_ratio": 689.3122862725941,
+        "lift": 451.4396579283887,
+        "base_rate": 0.0007655247589013056
+      }
+    },
+    {
+      "date": "2026-08-24",
+      "alive": 360899,
+      "failing": 272,
+      "warn": {
+        "flagged": 5132.0,
+        "caught": 163.0,
+        "precision": 0.03176149649259548,
+        "recall": 0.5992647058823529,
+        "false_alarm_rate": 0.013778779736403542,
+        "positive_likelihood_ratio": 43.49185612562594,
+        "lift": 42.142251186328,
+        "base_rate": 0.0007536734654293861
+      },
+      "cordon": {
+        "flagged": 1408.0,
+        "caught": 120.0,
+        "precision": 0.08522727272727272,
+        "recall": 0.4411764705882353,
+        "false_alarm_rate": 0.003571557315453363,
+        "positive_likelihood_ratio": 123.52495889660212,
+        "lift": 113.08249080882352,
+        "base_rate": 0.0007536734654293861
+      },
+      "migrate": {
+        "flagged": 446.0,
+        "caught": 84.0,
+        "precision": 0.18834080717488788,
+        "recall": 0.3088235294117647,
+        "false_alarm_rate": 0.0010038072579146874,
+        "positive_likelihood_ratio": 307.65221806954827,
+        "lift": 249.89709179635977,
+        "base_rate": 0.0007536734654293861
+      },
+      "drain": {
+        "flagged": 128.0,
+        "caught": 48.0,
+        "precision": 0.375,
+        "recall": 0.17647058823529413,
+        "false_alarm_rate": 0.00022183585810269337,
+        "positive_likelihood_ratio": 795.5007352941177,
+        "lift": 497.56295955882354,
+        "base_rate": 0.0007536734654293861
+      }
+    },
+    {
+      "date": "2026-08-25",
+      "alive": 360928,
+      "failing": 271,
+      "warn": {
+        "flagged": 5280.0,
+        "caught": 163.0,
+        "precision": 0.030871212121212122,
+        "recall": 0.6014760147601476,
+        "false_alarm_rate": 0.014187995796560167,
+        "positive_likelihood_ratio": 42.39330370438744,
+        "lift": 41.11544224533154,
+        "base_rate": 0.0007508422732511748
+      },
+      "cordon": {
+        "flagged": 1486.0,
+        "caught": 120.0,
+        "precision": 0.08075370121130551,
+        "recall": 0.44280442804428044,
+        "false_alarm_rate": 0.0037875321981827607,
+        "positive_likelihood_ratio": 116.91106632881849,
+        "lift": 107.55081871141725,
+        "base_rate": 0.0007508422732511748
+      },
+      "migrate": {
+        "flagged": 496.0,
+        "caught": 92.0,
+        "precision": 0.18548387096774194,
+        "recall": 0.33948339483394835,
+        "false_alarm_rate": 0.0011201778975591767,
+        "positive_likelihood_ratio": 303.06203646194876,
+        "lift": 247.03440066658732,
+        "base_rate": 0.0007508422732511748
+      },
+      "drain": {
+        "flagged": 145.0,
+        "caught": 49.0,
+        "precision": 0.33793103448275863,
+        "recall": 0.18081180811808117,
+        "false_alarm_rate": 0.0002661808865487153,
+        "positive_likelihood_ratio": 679.2817112546124,
+        "lift": 450.06927089960556,
+        "base_rate": 0.0007508422732511748
+      }
+    },
+    {
+      "date": "2026-08-26",
+      "alive": 361668,
+      "failing": 275,
+      "warn": {
+        "flagged": 5244.0,
+        "caught": 163.0,
+        "precision": 0.031083142639206713,
+        "recall": 0.5927272727272728,
+        "false_alarm_rate": 0.014059486487009986,
+        "positive_likelihood_ratio": 42.15852928020612,
+        "lift": 40.87919284376951,
+        "base_rate": 0.0007603658604023579
+      },
+      "cordon": {
+        "flagged": 1486.0,
+        "caught": 127.0,
+        "precision": 0.08546433378196501,
+        "recall": 0.4618181818181818,
+        "false_alarm_rate": 0.0037604491509243398,
+        "positive_likelihood_ratio": 122.80931433540705,
+        "lift": 112.39896243729353,
+        "base_rate": 0.0007603658604023579
+      },
+      "migrate": {
+        "flagged": 529.0,
+        "caught": 100.0,
+        "precision": 0.1890359168241966,
+        "recall": 0.36363636363636365,
+        "false_alarm_rate": 0.0011870733522785443,
+        "positive_likelihood_ratio": 306.3301546937911,
+        "lift": 248.61178896717652,
+        "base_rate": 0.0007603658604023579
+      },
+      "drain": {
+        "flagged": 167.0,
+        "caught": 57.0,
+        "precision": 0.3413173652694611,
+        "recall": 0.20727272727272728,
+        "false_alarm_rate": 0.0003043777826355242,
+        "positive_likelihood_ratio": 680.9719338842975,
+        "lift": 448.885704953729,
+        "base_rate": 0.0007603658604023579
+      }
+    },
+    {
+      "date": "2026-08-27",
+      "alive": 362043,
+      "failing": 264,
+      "warn": {
+        "flagged": 5180.0,
+        "caught": 163.0,
+        "precision": 0.031467181467181464,
+        "recall": 0.6174242424242424,
+        "false_alarm_rate": 0.013867582142689322,
+        "positive_likelihood_ratio": 44.52284731911501,
+        "lift": 43.153305984555985,
+        "base_rate": 0.0007291951508522468
+      },
+      "cordon": {
+        "flagged": 1457.0,
+        "caught": 125.0,
+        "precision": 0.08579272477693892,
+        "recall": 0.4734848484848485,
+        "false_alarm_rate": 0.003681805743285265,
+        "positive_likelihood_ratio": 128.6012575075075,
+        "lift": 117.65399794097462,
+        "base_rate": 0.0007291951508522468
+      },
+      "migrate": {
+        "flagged": 487.0,
+        "caught": 97.0,
+        "precision": 0.19917864476386038,
+        "recall": 0.36742424242424243,
+        "false_alarm_rate": 0.0010780061860970371,
+        "positive_likelihood_ratio": 340.83685897435896,
+        "lift": 273.14861396303905,
+        "base_rate": 0.0007291951508522468
+      },
+      "drain": {
+        "flagged": 156.0,
+        "caught": 58.0,
+        "precision": 0.3717948717948718,
+        "recall": 0.2196969696969697,
+        "false_alarm_rate": 0.0002708836057372042,
+        "positive_likelihood_ratio": 811.0382653061225,
+        "lift": 509.8701923076924,
+        "base_rate": 0.0007291951508522468
+      }
+    },
+    {
+      "date": "2026-08-28",
+      "alive": 361777,
+      "failing": 266,
+      "warn": {
+        "flagged": 5231.0,
+        "caught": 177.0,
+        "precision": 0.03383674249665456,
+        "recall": 0.6654135338345865,
+        "false_alarm_rate": 0.013980210837291259,
+        "positive_likelihood_ratio": 47.59681678473984,
+        "lift": 46.020132294030816,
+        "base_rate": 0.0007352595659757254
+      },
+      "cordon": {
+        "flagged": 1538.0,
+        "caught": 139.0,
+        "precision": 0.09037711313394019,
+        "recall": 0.5225563909774437,
+        "false_alarm_rate": 0.0038698684134092737,
+        "positive_likelihood_ratio": 135.03208252941147,
+        "lift": 122.91864984307323,
+        "base_rate": 0.0007352595659757254
+      },
+      "migrate": {
+        "flagged": 563.0,
+        "caught": 111.0,
+        "precision": 0.19715808170515098,
+        "recall": 0.41729323308270677,
+        "false_alarm_rate": 0.001250307736140809,
+        "positive_likelihood_ratio": 333.75242032071327,
+        "lift": 268.1475914475353,
+        "base_rate": 0.0007352595659757254
+      },
+      "drain": {
+        "flagged": 191.0,
+        "caught": 66.0,
+        "precision": 0.34554973821989526,
+        "recall": 0.24812030075187969,
+        "false_alarm_rate": 0.000345770944729206,
+        "positive_likelihood_ratio": 717.5857443609023,
+        "lift": 469.9697279848836,
+        "base_rate": 0.0007352595659757254
+      }
+    },
+    {
+      "date": "2026-08-29",
+      "alive": 361769,
+      "failing": 244,
+      "warn": {
+        "flagged": 5168.0,
+        "caught": 165.0,
+        "precision": 0.031927244582043345,
+        "recall": 0.6762295081967213,
+        "false_alarm_rate": 0.013838600373418159,
+        "positive_likelihood_ratio": 48.86545531697375,
+        "lift": 47.33724321803787,
+        "base_rate": 0.0006744635388880749
+      },
+      "cordon": {
+        "flagged": 1444.0,
+        "caught": 126.0,
+        "precision": 0.08725761772853186,
+        "recall": 0.5163934426229508,
+        "false_alarm_rate": 0.0036456676578383237,
+        "positive_likelihood_ratio": 141.64578098957685,
+        "lift": 129.37336519685755,
+        "base_rate": 0.0006744635388880749
+      },
+      "migrate": {
+        "flagged": 503.0,
+        "caught": 98.0,
+        "precision": 0.19483101391650098,
+        "recall": 0.4016393442622951,
+        "false_alarm_rate": 0.0011202544775603346,
+        "positive_likelihood_ratio": 358.52509613438576,
+        "lift": 288.8681191539289,
+        "base_rate": 0.0006744635388880749
+      },
+      "drain": {
+        "flagged": 156.0,
+        "caught": 54.0,
+        "precision": 0.34615384615384615,
+        "recall": 0.22131147540983606,
+        "false_alarm_rate": 0.0002821381647188991,
+        "positive_likelihood_ratio": 784.4081485053038,
+        "lift": 513.2284047919294,
+        "base_rate": 0.0006744635388880749
+      }
+    },
+    {
+      "date": "2026-08-30",
+      "alive": 362385,
+      "failing": 256,
+      "warn": {
+        "flagged": 5240.0,
+        "caught": 175.0,
+        "precision": 0.033396946564885496,
+        "recall": 0.68359375,
+        "false_alarm_rate": 0.01398672848625766,
+        "positive_likelihood_ratio": 48.87445628701876,
+        "lift": 47.275595628578245,
+        "base_rate": 0.0007064310056983595
+      },
+      "cordon": {
+        "flagged": 1454.0,
+        "caught": 134.0,
+        "precision": 0.0921595598349381,
+        "recall": 0.5234375,
+        "false_alarm_rate": 0.0036451098917788965,
+        "positive_likelihood_ratio": 143.5999230587121,
+        "lift": 130.45797691712517,
+        "base_rate": 0.0007064310056983595
+      },
+      "migrate": {
+        "flagged": 514.0,
+        "caught": 102.0,
+        "precision": 0.19844357976653695,
+        "recall": 0.3984375,
+        "false_alarm_rate": 0.0011377161177370495,
+        "positive_likelihood_ratio": 350.2081879550971,
+        "lift": 280.9100650535019,
+        "base_rate": 0.0007064310056983595
+      },
+      "drain": {
+        "flagged": 161.0,
+        "caught": 54.0,
+        "precision": 0.33540372670807456,
+        "recall": 0.2109375,
+        "false_alarm_rate": 0.0002954748169851075,
+        "positive_likelihood_ratio": 713.8933265186917,
+        "lift": 474.7862480590062,
+        "base_rate": 0.0007064310056983595
+      }
+    },
+    {
+      "date": "2026-08-31",
+      "alive": 362060,
+      "failing": 246,
+      "warn": {
+        "flagged": 5171.0,
+        "caught": 160.0,
+        "precision": 0.030941790756140012,
+        "recall": 0.6504065040650406,
+        "false_alarm_rate": 0.013849657558856207,
+        "positive_likelihood_ratio": 46.961919549349155,
+        "lift": 45.539775451902656,
+        "base_rate": 0.0006794453957907529
+      },
+      "cordon": {
+        "flagged": 1412.0,
+        "caught": 121.0,
+        "precision": 0.08569405099150142,
+        "recall": 0.491869918699187,
+        "false_alarm_rate": 0.0035681316919743294,
+        "positive_likelihood_ratio": 137.8508309560245,
+        "lift": 126.12352886984961,
+        "base_rate": 0.0006794453957907529
+      },
+      "migrate": {
+        "flagged": 467.0,
+        "caught": 91.0,
+        "precision": 0.1948608137044968,
+        "recall": 0.3699186991869919,
+        "false_alarm_rate": 0.0010392079908461253,
+        "positive_likelihood_ratio": 355.962138903304,
+        "lift": 286.79392768231753,
+        "base_rate": 0.0006794453957907529
+      },
+      "drain": {
+        "flagged": 147.0,
+        "caught": 48.0,
+        "precision": 0.32653061224489793,
+        "recall": 0.1951219512195122,
+        "false_alarm_rate": 0.0002736212529089532,
+        "positive_likelihood_ratio": 713.109632914511,
+        "lift": 480.58403849344614,
+        "base_rate": 0.0006794453957907529
+      }
+    }
+  ],
+  "two_look_pairs": 21844954,
+  "two_look": [
+    {
+      "combiner": "min",
+      "false_alarm_budget": 0.0001,
+      "one_look_recall": 0.0675146771037182,
+      "two_look_recall": 0.06506849315068493,
+      "difference": -0.002446183953033268,
+      "difference_ci": [
+        -0.004048853734891087,
+        0.008932952929608395
+      ]
+    },
+    {
+      "combiner": "min",
+      "false_alarm_budget": 0.0002,
+      "one_look_recall": 0.10328332246140465,
+      "two_look_recall": 0.10094585779517286,
+      "difference": -0.0023374646662317894,
+      "difference_ci": [
+        -0.004052472482068358,
+        0.0006640429035134996
+      ]
+    },
+    {
+      "combiner": "min",
+      "false_alarm_budget": 0.0005,
+      "one_look_recall": 0.18743205044574907,
+      "two_look_recall": 0.18444227005870842,
+      "difference": -0.002989780387040647,
+      "difference_ci": [
+        -0.004884317503955941,
+        0.0004839206079435531
+      ]
+    },
+    {
+      "combiner": "min",
+      "false_alarm_budget": 0.001,
+      "one_look_recall": 0.2632637529897804,
+      "two_look_recall": 0.25945857795172866,
+      "difference": -0.0038051750380517224,
+      "difference_ci": [
+        -0.006023135111128453,
+        -0.0011287764660513988
+      ]
+    },
+    {
+      "combiner": "min",
+      "false_alarm_budget": 0.003,
+      "one_look_recall": 0.38247445096760163,
+      "two_look_recall": 0.37943031093716023,
+      "difference": -0.0030441400304414,
+      "difference_ci": [
+        -0.0059345148380223825,
+        -0.0004381649752946808
+      ]
+    }
+  ]
+}
