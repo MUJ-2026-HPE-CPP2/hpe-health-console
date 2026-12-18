@@ -13,5 +13,5 @@ web-build:
 # make web-demo SCORES=data/tmp/demo_q3/daily_scores
 web-demo:
 	@test -f web/dist/index.html || $(MAKE) web-build
-	uv run python -m src.dashboards.web_api.app --bundle $(BUNDLE) --host $(HOST) --port $(PORT) \
+	uv run python scripts/run_console.py --bundle $(BUNDLE) --host $(HOST) --port $(PORT) \
 		$(if $(SCORES),--scores $(SCORES),)
