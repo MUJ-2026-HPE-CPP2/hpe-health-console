@@ -293,6 +293,11 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
             "status": "not_scored",
             "reason": "Feature reference version does not match configs/features.yaml.",
         }
+    if not manifest.get("model_feature_columns"):
+        return {
+            "status": "not_scored",
+            "reason": "Feature reference manifest has no model feature column list.",
+        }
     if not manifest.get("canonical_attribute_names"):
         return {
             "status": "not_scored",
