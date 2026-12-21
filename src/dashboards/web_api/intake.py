@@ -340,7 +340,8 @@ def score_import(iid: str, svc: Any) -> dict[str, Any]:
         if original_result_path.is_file():
             original = json.loads(original_result_path.read_text())
             if (original.get("scoring") or {}).get("status") != "done":
-                original = score_import(str(original_id), svc)
+                score_import(str(original_id), svc)
+                original = json.loads(original_result_path.read_text())
             original_scoring = original.get("scoring") or {}
             if original_scoring.get("status") == "done":
                 source = original_folder / "scores.parquet"
@@ -525,10 +526,23 @@ def site_breakdown(iid: str, res: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def get(iid: str) -> dict[str, Any] | None:
-    p = INTAKE_ROOT / iid / "result.json"
+    folder = INTAKE_ROOT / iid
+    p = folder / "result.json"
     if not p.exists():
         return None
     res = json.loads(p.read_text())
+    history_record = res.get("drive_history") or {}
+    original_id = history_record.get("original_upload_id")
+    if history_record.get("status") == "duplicate" and original_id:
+        original_folder = INTAKE_ROOT / str(original_id)
+        original_result_path = original_folder / "result.json"
+        if original_result_path.is_file():
+            original = json.loads(original_result_path.read_text())
+            res["scoring"] = original.get("scoring")
+            source_scores = original_folder / "scores.parquet"
+            target_scores = folder / "scores.parquet"
+            if source_scores.is_file() and not target_scores.is_file():
+                shutil.copyfile(source_scores, target_scores)
     if res.get("accepted"):
         res["site_breakdown"] = site_breakdown(iid, res)
     return res
@@ -540,6 +554,14 @@ def list_imports() -> list[dict[str, Any]]:
     out = []
     for p in sorted(INTAKE_ROOT.glob("*/result.json"), reverse=True):
         r = json.loads(p.read_text())
+        scoring = r.get("scoring") or {}
+        history_record = r.get("drive_history") or {}
+        original_id = history_record.get("original_upload_id")
+        if history_record.get("status") == "duplicate" and original_id:
+            original_path = INTAKE_ROOT / str(original_id) / "result.json"
+            if original_path.is_file():
+                original = json.loads(original_path.read_text())
+                scoring = original.get("scoring") or scoring
         out.append(
             {
                 k: r.get(k)
@@ -553,7 +575,7 @@ def list_imports() -> list[dict[str, Any]]:
                     "recorded_backblaze_day",
                 )
             }
-            | {"scoring_status": (r.get("scoring") or {}).get("status")}
+            | {"scoring_status": scoring.get("status")}
         )
     return out
 
