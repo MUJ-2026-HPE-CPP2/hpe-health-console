@@ -15,13 +15,12 @@ from typing import Any
 import polars as pl
 import yaml
 
-from src.dashboards.web_api.daily_history import DEFAULT_HISTORY_ROOT, available_dates
+from src.dashboards.web_api.daily_history import DEFAULT_HISTORY_ROOT
 from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
 from src.features.confidence import add_feature_confidence
 from src.features.cross_vendor import (
     add_attribute_ratios,
     add_model_family_zscores_from_stats,
-    model_expected_attributes,
     model_family_zscore_plan,
 )
 from src.features.derivatives import add_acceleration, add_deltas, add_secondary_deltas
