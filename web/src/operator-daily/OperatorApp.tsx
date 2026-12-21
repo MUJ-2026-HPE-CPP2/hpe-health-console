@@ -1347,6 +1347,9 @@ function Intake({ navigate }: { navigate: Nav }) {
                 {sc && (sc.status === "not_scored" || sc.status === "failed") && <p className="ink-small">{sc.reason}</p>}
                 {sc && (sc.status === "running" || sc.status === "ready") && <p className="ink-small">Scoring…</p>}
                 {sc?.agent && <p className="ink-small">Agent: {sc.agent.status}{sc.agent.reason ? ` · ${sc.agent.reason}` : ""}</p>}
+                {sc?.agent?.status === "failed" && (
+                  <button className="ops-btn" onClick={retryScore} disabled={!!busy}>Retry agent stage</button>
+                )}
                 {sc && (sc.status === "not_scored" || sc.status === "failed") && (
                   <button className="ops-btn" onClick={retryScore} disabled={!!busy}>Retry scoring</button>
                 )}
