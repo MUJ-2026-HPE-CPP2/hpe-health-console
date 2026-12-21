@@ -149,7 +149,12 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
 
     # Silver-equivalent drive-day preprocessing. These are per-drive transforms;
     # the current upload and its preceding 30 daily partitions are the only inputs.
-    history = history.with_columns(pl.col("date").dt.year().alias("year"), pl.col("date").dt.month().alias("month"))
+    history = history.with_columns(
+        pl.lit("backblaze").alias("source_dataset"),
+        pl.lit("daily-upload").alias("source_file"),
+        pl.lit("daily-upload").alias("ingested_at"),
+        pl.lit(1, dtype=pl.Int64).alias("schema_version"),
+    )
     drive_day = normalize_identifiers(history.lazy())
     drive_day = derive_failure_date(drive_day)
     data_config = _load_yaml("configs/data.yaml")
