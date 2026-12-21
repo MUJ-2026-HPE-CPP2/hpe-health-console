@@ -284,9 +284,10 @@ def weaker_tier(proposed: str, fallback: str) -> str:
 def make_execute_node(deps: AgentDependencies):
     def execute(state: AgentState) -> dict[str, Any]:
         rejected_by_human = state.get("human_decision") == "rejected"
+        guardrail_result = state.get("guardrail_result") or {}
         hard_block = any(
             violation.get("severity") == "hard"
-            for violation in state.get("guardrail_result", {}).get("violations", [])
+            for violation in guardrail_result.get("violations", [])
         )
         if (
             hard_block
