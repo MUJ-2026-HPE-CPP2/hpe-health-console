@@ -60,7 +60,7 @@ Move data and Retire drive are paused for operator approval. Approval resumes th
 
 ## Tests
 
-The branch CI workflow runs targeted Python history tests, Ruff checks, the original frontend type-check/build, and a separate build of `daily.html`.
+The branch CI workflow runs Ruff, targeted backend tests, the original frontend type-check/build, and the separate daily frontend build. Backend coverage includes exact 30-day history selection, missing-day and duplicate-row rejection, frozen model/config/reference readiness, a synthetic 31-day feature-generation run with lifecycle maturity and model-schema checks, duplicate-upload status/site propagation, agent hysteresis across days, pending-approval holds, hard-guardrail non-override, and approval checkpoint resume/audit.
 
 ## Deployment caveats
 
