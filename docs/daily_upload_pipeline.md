@@ -41,8 +41,6 @@ In another terminal, build the original frontend and then the isolated daily ent
 
 ```bash
 make web-build
-cd web
-npx vite build --config vite.daily.config.ts
 ```
 
 Open `http://127.0.0.1:8600/daily.html`. The original operator UI remains available at `/operations`; the copied daily-upload console is served at `/daily.html`.
