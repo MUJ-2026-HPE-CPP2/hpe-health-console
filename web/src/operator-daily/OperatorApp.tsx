@@ -1563,6 +1563,16 @@ function UploadedDay({ date, imports, navigate, page }: {
               </div>
             ))}
             {pending.length === 0 && <div className="ops-none">No daily actions are awaiting approval.</div>}
+            {actions.filter((a) => a.status === "awaiting_prior_approval").map((a) => (
+              <div className="ops-note" key={a.action_id}>
+                {a.drive_id} is held while an earlier action is awaiting approval.
+                {a.previous_action_date && (
+                  <button className="ops-linkbtn" onClick={() => navigate("/operations/approvals", a.previous_action_date)}>
+                    Review {longDate(a.previous_action_date)} approval
+                  </button>
+                )}
+              </div>
+            ))}
           </section>
           <section className="ops-card"><h2>Other decisions</h2>{actionRows(actions.filter((a) => a.status !== "pending_approval"))}</section>
         </>}
