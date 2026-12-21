@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,7 +41,10 @@ class DailyHistoryTests(unittest.TestCase):
             self.assertEqual(first["status"], "stored")
             self.assertEqual(second["status"], "duplicate")
             self.assertEqual(available_dates(root), [__import__("datetime").date(2026, 12, 1)])
-            self.assertEqual(read_history(through=__import__("datetime").date(2026, 12, 1), root=root).height, 1)
+            history = read_history(
+                through=__import__("datetime").date(2026, 12, 1), root=root
+            )
+            self.assertEqual(history.height, 1)
 
     def test_different_upload_for_existing_date_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
