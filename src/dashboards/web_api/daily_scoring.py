@@ -8,6 +8,7 @@ by the ML repository; they are never recomputed from the uploaded fleet.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -151,6 +152,19 @@ def _build_gold(
         )
     manifest = json.loads(manifest_path.read_text())
     feature_config = _load_yaml("configs/features.yaml")
+    config_hashes = {
+        "features_config_sha256": hashlib.sha256(Path("configs/features.yaml").read_bytes()).hexdigest(),
+        "data_config_sha256": hashlib.sha256(Path("configs/data.yaml").read_bytes()).hexdigest(),
+        "model_config_sha256": hashlib.sha256(Path("configs/model.yaml").read_bytes()).hexdigest(),
+    }
+    mismatched_configs = [
+        name for name, digest in config_hashes.items() if manifest.get(name) != digest
+    ]
+    if mismatched_configs:
+        raise ValueError(
+            "Daily scoring configs differ from the frozen feature reference: "
+            f"{mismatched_configs}."
+        )
     if int(manifest.get("feature_version", -1)) != int(feature_config["version"]):
         raise ValueError("Feature reference version does not match configs/features.yaml.")
     cutoff = manifest.get("feature_stats_cutoff_exclusive")
