@@ -75,9 +75,13 @@ def _frames(iid: str) -> tuple[pl.DataFrame, pl.DataFrame, dict[str, Any]]:
     logs = pl.read_parquet(logs_path) if logs_path.is_file() else pl.DataFrame()
     scores = pl.read_parquet(scores_path) if scores_path.is_file() else pl.DataFrame()
     if logs.height and "drive_id" in logs.columns:
-        logs = logs.with_columns(pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase())
+        logs = logs.with_columns(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+        )
     if scores.height and "drive_id" in scores.columns:
-        scores = scores.with_columns(pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase())
+        scores = scores.with_columns(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+        )
     return logs, scores, detail
 
 
@@ -90,7 +94,14 @@ def _records(iid: str) -> list[dict[str, Any]]:
 def _joined(iid: str) -> tuple[pl.DataFrame, dict[str, Any], list[dict[str, Any]]]:
     logs, scores, detail = _frames(iid)
     if logs.height and scores.height and "drive_id" in scores.columns:
-        selected = [c for c in ("drive_id", "p_fail", "feature_confidence", "feature_maturity", "stale_telemetry_flag") if c in scores.columns]
+        selected = [
+            c
+            for c in (
+                "drive_id", "p_fail", "feature_confidence",
+                "feature_maturity", "stale_telemetry_flag",
+            )
+            if c in scores.columns
+        ]
         logs = logs.join(scores.select(selected), on="drive_id", how="left")
     actions = _records(iid)
     return logs, detail, actions
@@ -135,7 +146,10 @@ def day_payload(day: str, iid: str) -> dict[str, Any]:
     watch = float(scoring.get("watch_line") or 1.1)
     at_risk = sum(value >= watch for value in risk_values)
     action_rows = _action_rows(actions)
-    approvals = [r for r in action_rows if r.get("approval_required") or r.get("status") == "Pending"]
+    approvals = [
+        r for r in action_rows
+        if r.get("approval_required") or r.get("status") == "Pending"
+    ]
     sites_map: dict[str, dict[str, int]] = {}
     for r in rows:
         site = _site_name(r)
@@ -145,7 +159,10 @@ def day_payload(day: str, iid: str) -> dict[str, Any]:
             bucket["scored"] += 1
             if float(r["p_fail"]) >= watch:
                 bucket["at_risk"] += 1
-    sites = [{"site": name, **counts, "share": counts["at_risk"] / max(at_risk, 1)} for name, counts in sites_map.items()]
+    sites = [
+        {"site": name, **counts, "share": counts["at_risk"] / max(at_risk, 1)}
+        for name, counts in sites_map.items()
+    ]
     sites.sort(key=lambda r: (-r["at_risk"], r["site"]))
     date_label = dt.date.fromisoformat(day)
     drive_logs = int(detail.get("drive_logs") or logs.height)
@@ -187,16 +204,25 @@ def day_payload(day: str, iid: str) -> dict[str, Any]:
         "sites": sites,
         "queue": action_rows,
         "drive_logs_sample": samples,
-        "outcomes": {"failures": 0, "prevented": 0, "no_warning": 0, "late_failures": 0, "warned_failures": 0, "false_alarms": 0},
+        "outcomes": {
+            "failures": 0, "prevented": 0, "no_warning": 0,
+            "late_failures": 0, "warned_failures": 0, "false_alarms": 0,
+        },
         "scores_available": scored,
         "simulation_only": True,
     }
 
 
-def logs_payload(day: str, iid: str, q: str = "", site: str = "", risk: str = "", page: int = 1, size: int = 50, sort: str = "risk") -> dict[str, Any]:
+def logs_payload(
+    day: str, iid: str, q: str = "", site: str = "", risk: str = "",
+    page: int = 1, size: int = 50, sort: str = "risk",
+) -> dict[str, Any]:
     logs, detail, _ = _joined(iid)
     if not logs.height:
-        return {"date": day, "total": 0, "rows": [], "page": page, "size": size, "scores_available": False}
+        return {
+            "date": day, "total": 0, "rows": [], "page": page,
+            "size": size, "scores_available": False,
+        }
     if q.strip():
         logs = logs.filter(pl.col("drive_id").str.contains(q.strip(), literal=True))
     if site:
@@ -229,7 +255,10 @@ def logs_payload(day: str, iid: str, q: str = "", site: str = "", risk: str = ""
             if source in row:
                 item[target] = _number(row.get(source))
         result.append(item)
-    return {"date": day, "total": total, "rows": result, "page": page, "size": size, "scores_available": "p_fail" in logs.columns}
+    return {
+        "date": day, "total": total, "rows": result, "page": page,
+        "size": size, "scores_available": "p_fail" in logs.columns,
+    }
 
 
 def drive_payload(day: str, iid: str, drive_id: str) -> dict[str, Any]:
@@ -240,10 +269,15 @@ def drive_payload(day: str, iid: str, drive_id: str) -> dict[str, Any]:
     if not row_frame.height:
         raise KeyError(drive_id)
     row = row_frame.row(0, named=True)
-    action = next((a for a in actions if str(a.get("drive_id", "")).upper() == drive_id.upper()), None)
+    action = next(
+        (a for a in actions if str(a.get("drive_id", "")).upper() == drive_id.upper()),
+        None,
+    )
     decision = {
         "action": (action or {}).get("action"),
-        "status": STATUS_LABELS.get(str((action or {}).get("status")), (action or {}).get("status")),
+        "status": STATUS_LABELS.get(
+            str((action or {}).get("status")), (action or {}).get("status")
+        ),
         "hold_reason": (action or {}).get("rationale"),
         "pending": bool((action or {}).get("approval_required")),
     }
@@ -256,7 +290,12 @@ def drive_payload(day: str, iid: str, drive_id: str) -> dict[str, Any]:
     return {
         "drive": {"drive_id": drive_id.upper(), "site": log["site"], "model": log["model"]},
         "date": day,
-        "status": "At risk" if row.get("p_fail") is not None and float(row["p_fail"]) >= float((detail.get("scoring") or {}).get("watch_line") or 1.1) else "Healthy",
+        "status": (
+            "At risk"
+            if row.get("p_fail") is not None
+            and float(row["p_fail"]) >= float((detail.get("scoring") or {}).get("watch_line") or 1.1)
+            else "Healthy"
+        ),
         "reported": True,
         "log": log,
         "risk": log["risk"],
