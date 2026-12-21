@@ -22,6 +22,7 @@ That branch exports:
 - `data/gold/feature_reference/v1/manifest.json`
 - `data/gold/feature_reference/v1/expected_by_model.parquet`
 - `data/gold/feature_reference/v1/model_family_zscore_stats.parquet`
+- `data/gold/feature_reference/v1/drive_metadata.parquet`
 
 Copy the entire `data/gold/feature_reference/v1/` directory into the console repository at the same relative path. The runtime deliberately refuses to calculate these fleet-wide reference statistics from the uploaded day.
 
