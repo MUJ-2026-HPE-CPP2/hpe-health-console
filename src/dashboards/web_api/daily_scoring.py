@@ -107,6 +107,8 @@ def _history_frame(
         part = part.with_columns(
             pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
         ).filter(pl.col("drive_id").is_in(drive_ids))
+        if part.height and part["drive_id"].n_unique() != part.height:
+            raise ValueError(f"Historical partition {history_day} contains duplicate drive rows.")
         if part.height:
             frames.append(part)
         prior_dates.append(history_day.isoformat())
@@ -117,6 +119,8 @@ def _history_frame(
     current = pl.read_parquet(current_path).with_columns(
         pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
     ).filter(pl.col("drive_id").is_in(drive_ids))
+    if current.height and current["drive_id"].n_unique() != current.height:
+        raise ValueError(f"Current partition {day} contains duplicate drive rows.")
     if current.height:
         frames.append(current)
     if missing_dates:
