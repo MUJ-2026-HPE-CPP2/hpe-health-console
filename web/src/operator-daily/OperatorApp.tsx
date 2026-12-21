@@ -819,6 +819,7 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
 
 function History({ selected, navigate, meta, uploads }: { selected: string; navigate: Nav; meta: Meta; uploads: (Partial<ImportResult> & { scoring_status?: string })[] }) {
   const [days, setDays] = useState<HistoryDay[] | null>(null);
+  const historyDates = [...meta.dates, ...uploads.filter((u) => u.accepted && u.date).map((u) => u.date as string)].sort();
   const [qs, setQs] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     ops.history().then((h) => {
@@ -831,7 +832,7 @@ function History({ selected, navigate, meta, uploads }: { selected: string; navi
       <div className="ops-title-row">
         <h1>History</h1>
         <span className="ops-day-label">
-          {longDate(meta.dates[0])} – {longDate(meta.dates[meta.dates.length - 1])}
+          {longDate(historyDates[0])} – {longDate(historyDates[historyDates.length - 1])}
         </span>
       </div>
       {qs && (
