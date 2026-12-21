@@ -297,7 +297,10 @@ def score_import(iid: str, svc: Any) -> dict[str, Any]:
                 return res
         res["scoring"] = {
             "status": "not_scored",
-            "reason": f"Identical upload already belongs to import {original_id}; waiting for its result.",
+            "reason": (
+                f"Identical upload already belongs to import {original_id}; "
+                "waiting for its result."
+            ),
         }
         (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
         return res
