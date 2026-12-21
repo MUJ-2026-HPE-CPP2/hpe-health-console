@@ -177,3 +177,101 @@ def test_uploaded_drive_logs_include_frozen_score_context(tmp_path: Path, monkey
     assert result["rows"][0]["p_fail"] == pytest.approx(0.42)
     assert result["rows"][0]["feature_confidence"] == pytest.approx(0.91)
     assert result["rows"][0]["feature_maturity"] == "MATURE"
+
+
+def test_daily_gold_builder_builds_model_schema_from_31_day_history(tmp_path: Path) -> None:
+    import json
+
+    import yaml
+
+    from src.dashboards.web_api.daily_scoring import _build_gold
+    from src.features.cross_vendor import expected_attribute_column
+    from src.preprocess.identifiers import normalize_identifiers
+    from src.preprocess.smart_mapping import STANDARD_SMART_ID_TO_CANONICAL
+
+    config = yaml.safe_load(Path("configs/features.yaml").read_text())
+    day = dt.date(2026, 12, 21)
+    smart_ids = {
+        "reallocated_sector_count": 5,
+        "reported_uncorrectable_errors": 187,
+        "command_timeout": 188,
+        "current_pending_sector_count": 197,
+        "offline_uncorrectable": 198,
+        "reallocation_event_count": 196,
+        "seek_error_rate": 7,
+        "power_on_hours": 9,
+        "temperature_celsius": 194,
+        "udma_crc_error_count": 199,
+    }
+    rows = []
+    for offset in range(30, -1, -1):
+        row = {
+            "drive_id": "D1",
+            "date": day - dt.timedelta(days=offset),
+            "drive_model": "ST1000DM0001",
+            "capacity_bytes": 1_000_000_000,
+            "failure": 0,
+        }
+        for attribute, smart_id in smart_ids.items():
+            row[f"smart_{smart_id}_raw"] = float(10 + 30 - offset)
+        rows.append(row)
+    history = pl.DataFrame(rows)
+
+    normalized = normalize_identifiers(
+        history.with_columns(pl.lit("backblaze").alias("source_dataset")).lazy()
+    ).collect()
+    family = normalized["model_family"][0]
+    attrs = config["priority_smart_attributes"]
+    windows = config["windows_days"]
+    expected = pl.DataFrame(
+        {
+            "drive_model": ["ST1000DM0001"],
+            **{expected_attribute_column(attr): [True] for attr in attrs},
+        }
+    )
+    expected_path = tmp_path / "expected_by_model.parquet"
+    expected.write_parquet(expected_path)
+
+    stats_data = {"model_family": [family]}
+    for attr in attrs:
+        for window in windows:
+            column = f"{attr}_{window}d_mean"
+            stats_data[f"__{column}_family_mean"] = [0.0]
+            stats_data[f"__{column}_family_std"] = [1.0]
+    stats_path = tmp_path / "model_family_zscore_stats.parquet"
+    pl.DataFrame(stats_data).write_parquet(stats_path)
+
+    metadata_path = tmp_path / "drive_metadata.parquet"
+    pl.DataFrame(
+        {
+            "drive_id": ["D1"],
+            "first_seen_date": [day - dt.timedelta(days=30)],
+            "last_seen_date": [day - dt.timedelta(days=1)],
+            "total_observed_days": [30],
+        }
+    ).write_parquet(metadata_path)
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                "feature_version": config["version"],
+                "feature_stats_cutoff_exclusive": None,
+                "canonical_attribute_names": list(STANDARD_SMART_ID_TO_CANONICAL.values()),
+                "model_feature_columns": [
+                    "drive_age_days",
+                    "drive_age_days_squared",
+                    "feature_confidence",
+                    "reallocated_sector_count_30d_mean",
+                    "reallocated_sector_count_30d_model_zscore",
+                ],
+            }
+        )
+    )
+
+    gold, info = _build_gold(history, day, tmp_path)
+
+    assert gold.height == 1
+    assert gold["drive_age_days"][0] == 30
+    assert gold["feature_maturity"][0] == "MATURE"
+    assert gold["feature_confidence"][0] > 0
+    assert "reallocated_sector_count_30d_mean" in gold.columns
+    assert info["feature_columns"] == 5
