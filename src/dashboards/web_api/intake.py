@@ -489,8 +489,19 @@ def site_breakdown(iid: str, res: dict[str, Any]) -> list[dict[str, Any]]:
     sp = folder / "scores.parquet"
     scored = sp.exists() and (res.get("scoring") or {}).get("status") == "done"
     if scored:
+        score_columns = [
+            column
+            for column in (
+                "drive_id",
+                "p_fail",
+                "feature_confidence",
+                "feature_maturity",
+                "stale_telemetry_flag",
+            )
+            if column in pl.read_parquet(sp).columns
+        ]
         f = f.with_columns(pl.col("drive_id").str.strip_chars().str.to_uppercase()).join(
-            pl.read_parquet(sp).select("drive_id", "p_fail"), on="drive_id", how="left"
+            pl.read_parquet(sp).select(score_columns), on="drive_id", how="left"
         )
         warn = float((res.get("scoring") or {}).get("watch_line") or 1.1)
     g = f.group_by("datacenter").agg(
