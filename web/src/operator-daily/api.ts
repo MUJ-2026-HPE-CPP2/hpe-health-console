@@ -219,10 +219,14 @@ export const intakeApi = {
     const r = await fetch(`/api/intake/${id}/score`, { method: "POST" });
     return (await r.json()) as ImportResult;
   },
-  logs: (id: string, page: number, size: number) =>
-    get<{ total: number; rows: Record<string, string | number | null>[]; scored: boolean }>(
-      `/api/intake/${id}/logs?page=${page}&size=${size}`,
-    ),
+  logs: (id: string, page: number, size: number, q = "", site = "") => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (q) params.set("q", q);
+    if (site) params.set("site", site);
+    return get<{ total: number; rows: Record<string, string | number | null>[]; scored: boolean }>(
+      `/api/intake/${id}/logs?${params.toString()}`,
+    );
+  },
   actions: (id: string) => get<DailyActionsPayload>(`/api/intake/${id}/actions`),
   decideAction: async (id: string, actionId: string, approve: boolean) => {
     const r = await fetch(`/api/intake/${id}/actions/${encodeURIComponent(actionId)}/decision`, {
