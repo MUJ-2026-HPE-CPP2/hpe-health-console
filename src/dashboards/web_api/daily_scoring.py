@@ -156,6 +156,30 @@ def _build_gold(
             "refusing a potentially leaky retrospective score."
         )
 
+    data_config = _load_yaml("configs/data.yaml")
+    metadata_path = reference_dir / "drive_metadata.parquet"
+    if (
+        not metadata_path.is_file()
+        and "drive_age_days" in manifest.get("model_feature_columns", [])
+    ):
+        raise FileNotFoundError(
+            "Frozen drive_metadata.parquet is required to reproduce lifecycle-age features. "
+            "Rebuild feature references in the ML repository."
+        )
+    metadata_for_history = None
+    if metadata_path.is_file():
+        metadata_all = pl.read_parquet(metadata_path)
+        history_ids = history["drive_id"].unique().to_list()
+        metadata_for_history = metadata_all.filter(pl.col("drive_id").is_in(history_ids))
+        if (
+            metadata_for_history.height
+            and metadata_for_history["last_seen_date"].max() > day
+        ):
+            raise ValueError(
+                "Upload date predates the available Silver drive metadata; "
+                "rebuild the historical snapshot or upload a current date."
+            )
+
     # Silver-equivalent drive-day preprocessing. These are per-drive transforms;
     # the current upload and its preceding 30 daily partitions are the only inputs.
     history = history.with_columns(
@@ -168,11 +192,50 @@ def _build_gold(
     drive_day = derive_failure_date(drive_day)
     data_config = _load_yaml("configs/data.yaml")
     gaps = data_config.get("telemetry_gap", {})
+    short_gap_days = int(gaps.get("short_gap_days", 3))
+    stale_gap_days = int(gaps.get("stale_gap_days", 7))
     drive_day = compute_telemetry_gaps(
         drive_day,
-        short_gap_days=int(gaps.get("short_gap_days", 3)),
-        stale_gap_days=int(gaps.get("stale_gap_days", 7)),
+        short_gap_days=short_gap_days,
+        stale_gap_days=stale_gap_days,
     ).collect()
+
+    # The 30-day window may not contain a drive's last prior observation.
+    # Use the frozen last_seen_date in that case rather than treating the
+    # first row in the window as a fresh telemetry report.
+    prior_latest = (
+        history.filter(pl.col("date") < day)
+        .group_by("drive_id")
+        .agg(pl.col("date").max().alias("_last_prior_date"))
+    )
+    drive_day = drive_day.join(prior_latest, on="drive_id", how="left")
+    if metadata_for_history is not None:
+        drive_day = drive_day.join(
+            metadata_for_history.select("drive_id", "last_seen_date"),
+            on="drive_id",
+            how="left",
+        )
+    else:
+        drive_day = drive_day.with_columns(
+            pl.lit(None, dtype=pl.Date).alias("last_seen_date")
+        )
+    fallback_gap = (
+        pl.when(pl.col("last_seen_date").is_not_null() & (pl.col("last_seen_date") < pl.col("date")))
+        .then((pl.col("date") - pl.col("last_seen_date")).dt.total_days())
+        .otherwise(stale_gap_days + 1)
+    )
+    current_gap = (
+        pl.when(
+            (pl.col("date") == day) & pl.col("_last_prior_date").is_null()
+        )
+        .then(fallback_gap)
+        .otherwise(pl.col("days_since_last_telemetry"))
+    )
+    drive_day = drive_day.with_columns(
+        current_gap.cast(pl.Int64).alias("days_since_last_telemetry"),
+        (current_gap > short_gap_days).alias("telemetry_gap_flag"),
+        (current_gap > stale_gap_days).alias("stale_telemetry_flag"),
+    ).drop(["_last_prior_date", "last_seen_date"])
 
     # Backblaze SMART raw columns are melted to canonical badness attributes,
     # then pivoted with the matching drive-day context.
@@ -223,80 +286,51 @@ def _build_gold(
     stats = pl.read_parquet(zscore_path)
     gold = add_model_family_zscores_from_stats(gold, stats, zscore_plan)
 
-    # Lifecycle age and maturity are drive-level properties. Reuse historical
-    # Silver first-seen/observed-day metadata where available; never use future
-    # last-seen values to score an upload that predates the Silver snapshot.
-    data_config = _load_yaml("configs/data.yaml")
-    metadata_path = reference_dir / "drive_metadata.parquet"
-    if (
-        not metadata_path.is_file()
-        and "drive_age_days" in manifest.get("model_feature_columns", [])
-    ):
-        raise FileNotFoundError(
-            "Frozen drive_metadata.parquet is required to reproduce lifecycle-age features. "
-            "Rebuild feature references in the ML repository."
+    # Lifecycle age and maturity are drive-level properties. Use the frozen
+    # training metadata for known drives; unknown drives stay in WARMUP.
+    if metadata_for_history is not None:
+        gold = gold.join(
+            metadata_for_history.select(
+                "drive_id", "first_seen_date", "last_seen_date", "total_observed_days"
+            ),
+            on="drive_id",
+            how="left",
         )
-    if metadata_path.is_file():
-        ids = gold["drive_id"].unique().to_list()
-        metadata = pl.read_parquet(metadata_path).filter(pl.col("drive_id").is_in(ids))
-        if metadata.height and metadata["last_seen_date"].max() > day:
-            raise ValueError(
-                "Upload date predates the available Silver drive metadata; "
-                "rebuild the historical snapshot or upload a current date."
-            )
-        if metadata.height:
-            gold = gold.join(
-                metadata.select(
-                    "drive_id", "first_seen_date", "last_seen_date", "total_observed_days"
-                ),
-                on="drive_id",
-                how="left",
-            )
-            age_from_silver = (pl.col("date") - pl.col("first_seen_date")).dt.total_days()
-            age_from_window = (
-                pl.col("date") - pl.col("date").min().over("drive_id")
-            ).dt.total_days()
-            observed_from_silver = (
-                pl.when(pl.col("last_seen_date") < pl.col("date"))
-                .then(pl.col("total_observed_days") + 1)
-                .otherwise(pl.col("total_observed_days"))
-            )
-            observed_from_window = pl.col("date").n_unique().over("drive_id")
-            age = pl.coalesce([age_from_silver, age_from_window]).cast(pl.Float32)
-            observed = pl.coalesce([observed_from_silver, observed_from_window])
-            gold = gold.with_columns(
-                age.alias("drive_age_days"),
-                (age * age).alias("drive_age_days_squared"),
-                observed.alias("_observed_days_as_of"),
-            )
-            min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
-            gold = gold.with_columns(
-                pl.when(pl.col("stale_telemetry_flag"))
-                .then(pl.lit("STALE"))
-                .when(pl.col("_observed_days_as_of") >= min_days)
-                .then(pl.lit("MATURE"))
-                .otherwise(pl.lit("WARMUP"))
-                .alias("feature_maturity")
-            ).drop(
-                ["first_seen_date", "last_seen_date", "total_observed_days", "_observed_days_as_of"]
-            )
+        age_from_silver = (pl.col("date") - pl.col("first_seen_date")).dt.total_days()
+        age_from_window = (
+            pl.col("date") - pl.col("date").min().over("drive_id")
+        ).dt.total_days()
+        observed_from_silver = (
+            pl.when(pl.col("last_seen_date") < pl.col("date"))
+            .then(pl.col("total_observed_days") + 1)
+            .otherwise(pl.col("total_observed_days"))
+        )
+        observed_from_window = pl.col("date").n_unique().over("drive_id")
+        age = pl.coalesce([age_from_silver, age_from_window]).cast(pl.Float32)
+        observed = pl.coalesce([observed_from_silver, observed_from_window])
+        gold = gold.with_columns(
+            age.alias("drive_age_days"),
+            (age * age).alias("drive_age_days_squared"),
+            observed.alias("_observed_days_as_of"),
+        )
+        min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
+        gold = gold.with_columns(
+            pl.when(pl.col("first_seen_date").is_null())
+            .then(pl.lit("WARMUP"))
+            .when(pl.col("stale_telemetry_flag"))
+            .then(pl.lit("STALE"))
+            .when(pl.col("_observed_days_as_of") >= min_days)
+            .then(pl.lit("MATURE"))
+            .otherwise(pl.lit("WARMUP"))
+            .alias("feature_maturity")
+        ).drop(
+            ["first_seen_date", "last_seen_date", "total_observed_days", "_observed_days_as_of"]
+        )
     else:
         min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
         gold = gold.with_columns(
             pl.when(pl.col("stale_telemetry_flag"))
             .then(pl.lit("STALE"))
-            .when(pl.col("date").n_unique().over("drive_id") >= min_days)
-            .then(pl.lit("MATURE"))
-            .otherwise(pl.lit("WARMUP"))
-            .alias("feature_maturity")
-        )
-    if "feature_maturity" not in gold.columns:
-        min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
-        gold = gold.with_columns(
-            pl.when(pl.col("stale_telemetry_flag"))
-            .then(pl.lit("STALE"))
-            .when(pl.col("date").n_unique().over("drive_id") >= min_days)
-            .then(pl.lit("MATURE"))
             .otherwise(pl.lit("WARMUP"))
             .alias("feature_maturity")
         )
