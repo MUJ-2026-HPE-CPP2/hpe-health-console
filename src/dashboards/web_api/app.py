@@ -2,7 +2,7 @@
 
     uv run python -m src.dashboards.web_api.app --bundle data/demo/q3_replay --port 8600
 
-or `make web-demo` (docs/web_frontend.md). Read-only: GET endpoints only.
+or `make web-demo` (docs/web_frontend.md). The recorded replay remains read-only; daily intake and approvals are isolated.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def create_app(
             raise HTTPException(404, f"no drive {drive_id}") from e
 
     # --- daily drive-log intake ---------------------------------------------------------
-    # Stores uploads under data/intake/ only. Never writes the replay, score cache or audit.
+    # Stores uploads and immutable date partitions separately; never writes the replay bundle.
 
     @app.post("/api/intake/upload")
     async def intake_upload(request: Request, filename: str = "upload.csv") -> dict[str, Any]:
