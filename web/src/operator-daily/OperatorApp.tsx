@@ -888,6 +888,24 @@ function History({ selected, navigate, meta, uploads }: { selected: string; navi
           </tbody>
         </table>
       </section>
+
+      <section className="ops-card">
+        <h2>Uploaded daily files</h2>
+        <table className="ops-table">
+          <thead><tr><th>Date</th><th>File</th><th className="r">Drive logs</th><th>Scoring</th></tr></thead>
+          <tbody>
+            {uploads.filter((u) => u.accepted && u.date).map((u) => (
+              <tr key={u.id} className={`clickable${u.date === selected ? " selected" : ""}`} onClick={() => navigate("/operations", u.date)}>
+                <td className="strong">{longDate(u.date as string)}</td>
+                <td>{u.filename}</td>
+                <td className="r num">{fmt(u.drive_logs)}</td>
+                <td>{SCORE_STATUS[u.scoring_status ?? ""] ?? "Uploaded"}</td>
+              </tr>
+            ))}
+            {uploads.filter((u) => u.accepted && u.date).length === 0 && <tr><td colSpan={4} className="ops-empty">No daily uploads yet</td></tr>}
+          </tbody>
+        </table>
+      </section>
     </>
   );
 }
@@ -1394,6 +1412,71 @@ function Intake({ navigate }: { navigate: Nav }) {
         </>
       )}
     </div>
+  );
+}
+
+
+function UploadedDay({ date, imports, navigate }: {
+  date: string;
+  imports: (Partial<ImportResult> & { scoring_status?: string })[];
+  navigate: Nav;
+}) {
+  const [record, setRecord] = useState<ImportResult | null>(null);
+  useEffect(() => {
+    const match = imports.find((r) => r.accepted && r.date === date && r.id);
+    if (!match?.id) { setRecord(null); return; }
+    intakeApi.get(match.id).then(setRecord).catch(() => setRecord(null));
+  }, [date, imports]);
+  const score = record?.scoring;
+  return (
+    <>
+      <div className="ops-title-row">
+        <h1>Daily upload · {longDate(date)}</h1>
+        <span className="ops-day-label">Uploaded drive-log date</span>
+      </div>
+      {!record && <div className="ops-loading">Loading uploaded file…</div>}
+      {record && <>
+        <section className="ops-card ink-file">
+          <div className="ink-file-main">
+            <span className="ink-file-name mono">{record.filename}</span>
+            <span className="ops-tag done">Accepted</span>
+            <span className={`ops-tag ${score?.status === "done" ? "done" : "watching"}`}>{SCORE_STATUS[score?.status ?? ""] ?? "Awaiting score"}</span>
+          </div>
+          <div className="ink-file-meta">
+            <span>Drive logs <b className="num">{fmt(record.drive_logs)}</b></span>
+            <span>Drives <b className="num">{fmt(record.drives)}</b></span>
+            <span>Sites <b className="num">{fmt(record.sites?.length)}</b></span>
+            <span>Prior history <b className="num">{record.history ? record.history.prior_days_on_disk + " / " + record.history.required_days + " days" : "–"}</b></span>
+            <span>Received <b>{record.received_at?.replace("T", " ").slice(0, 16) ?? "–"}</b></span>
+          </div>
+        </section>
+        <div className="ops-kpis ops-kpis-4">
+          <div className="ops-kpi"><div className="l">Drive logs</div><div className="v num">{fmt(record.drive_logs)}</div><div className="n">Uploaded for this date</div></div>
+          <div className="ops-kpi"><div className="l">Scored drives</div><div className="v num">{fmt(score?.scored_drives)}</div><div className="n">Frozen model output</div></div>
+          <div className="ops-kpi"><div className="l">At risk</div><div className="v num">{fmt(score?.at_risk)}</div><div className="n">Scored drives only</div></div>
+          <div className="ops-kpi"><div className="l">Not scored</div><div className="v num">{fmt(score?.not_scored_drives)}</div><div className="n">Insufficient / unavailable</div></div>
+        </div>
+        <div className="ops-two">
+          <section className="ops-card">
+            <h2>Sites in uploaded file</h2>
+            <table className="ops-table">
+              <thead><tr><th>Site</th><th className="r">Drive logs</th><th className="r">At risk</th></tr></thead>
+              <tbody>
+                {(record.site_breakdown ?? record.sites ?? []).map((site) => (
+                  <tr key={site.site}><td>{site.site}</td><td className="r num">{fmt(site.drive_logs)}</td><td className="r num">{fmt("at_risk" in site ? site.at_risk : undefined)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section className="ops-card">
+            <h2>Daily pipeline status</h2>
+            <p className="ops-note">{score?.reason ?? (score?.status === "done" ? "The uploaded date has been scored." : "The upload is stored in daily history. Scoring is not yet available for this date.")}</p>
+            <p className="ops-note">This date appears in the copied console date selector and History. Agent action, approval, and drive-level records appear only when the backend supplies them; this view does not invent decisions.</p>
+            <button className="ops-btn primary" onClick={() => navigate("/operations/intake")}>Open upload details</button>
+          </section>
+        </div>
+      </>}
+    </>
   );
 }
 
