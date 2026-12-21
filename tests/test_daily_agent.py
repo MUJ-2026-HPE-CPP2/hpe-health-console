@@ -244,6 +244,9 @@ def test_drive_risk_state_persists_across_daily_cycles(tmp_path) -> None:
         second = app.get_state(config).values
         assert second["proposed_action"]["proposed_action"] == ActionTier.DRAIN.value
         assert second["human_review_required"] is True
+        assert second["execution_result"] is None
+        assert second["validation_result"] is None
+        assert second["human_decision"] is None
         assert calls == [ActionTier.WARN.value]
 
 
