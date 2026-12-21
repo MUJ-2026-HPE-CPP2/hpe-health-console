@@ -55,32 +55,75 @@ def _feature_plan(columns: list[str], config: dict[str, Any]):
     return attributes, windows, spikes, secondary, secondary_windows
 
 
-def _history_frame(day: dt.date, drive_ids: list[str], *, history_root: Path) -> tuple[pl.DataFrame, list[str]]:
-    all_dates = available_dates(history_root)
-    first = day - dt.timedelta(days=30)
-    prior = [d for d in all_dates if first <= d < day]
-    if len(prior) < 30:
-        raise ValueError(
-            f"Daily scoring requires 30 prior uploaded dates ({first} through "
-            f"{day - dt.timedelta(days=1)}); found {len(prior)}."
-        )
-    if day not in all_dates:
-        raise ValueError(f"No committed daily-history partition exists for {day.isoformat()}.")
+def _read_raw_day(path: Path, day: dt.date) -> pl.DataFrame:
+    header = pl.scan_csv(path, n_rows=0).collect_schema().names()
+    smart_columns = [c for c in header if c.startswith("smart_")]
+    raw = pl.read_csv(
+        path,
+        infer_schema_length=10_000,
+        try_parse_dates=True,
+        schema_overrides={c: pl.Float64 for c in smart_columns},
+    )
+    if raw["date"].dtype == pl.String:
+        raw = raw.with_columns(pl.col("date").str.to_date(strict=False))
+    if "capacity_bytes" not in raw.columns:
+        raw = raw.with_columns(pl.lit(None, dtype=pl.Int64).alias("capacity_bytes"))
+    if "failure" not in raw.columns:
+        raw = raw.with_columns(pl.lit(None, dtype=pl.Int64).alias("failure"))
+    columns = [c for c in REQUIRED_COLUMNS if c in raw.columns and c != "failure"]
+    columns += [c for c in OPTIONAL_SMART_COLUMNS if c in raw.columns]
+    if "capacity_bytes" not in columns:
+        columns.insert(3, "capacity_bytes")
+    return raw.select(columns).rename({"serial_number": "drive_id", "model": "drive_model"}).with_columns(
+        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
+        pl.col("date").cast(pl.Date),
+    ).filter(pl.col("date") == day)
 
-    frames = []
-    for history_day in [*prior, day]:
-        path = history_root / f"date={history_day.isoformat()}" / "drives.parquet"
-        part = pl.read_parquet(path).with_columns(\n            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()\n        ).filter(pl.col("drive_id").is_in(drive_ids))
+
+def _history_frame(day: dt.date, drive_ids: list[str], *, history_root: Path) -> tuple[pl.DataFrame, list[str]]:
+    raw_root = Path(_load_yaml("configs/data.yaml")["sources"]["backblaze"]["raw_glob"]).parent
+    frames: list[pl.DataFrame] = []
+    prior_dates: list[str] = []
+    missing_dates: list[str] = []
+    for offset in range(30, 0, -1):
+        history_day = day - dt.timedelta(days=offset)
+        partition = history_root / f"date={history_day.isoformat()}" / "drives.parquet"
+        raw_path = raw_root / f"{history_day.isoformat()}.csv"
+        if partition.is_file():
+            part = pl.read_parquet(partition)
+        elif raw_path.is_file():
+            part = _read_raw_day(raw_path, history_day)
+        else:
+            missing_dates.append(history_day.isoformat())
+            continue
+        part = part.with_columns(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+        ).filter(pl.col("drive_id").is_in(drive_ids))
         if part.height:
             frames.append(part)
+        prior_dates.append(history_day.isoformat())
+
+    current_path = history_root / f"date={day.isoformat()}" / "drives.parquet"
+    if not current_path.is_file():
+        raise ValueError(f"No committed daily-history partition exists for {day.isoformat()}.")
+    current = pl.read_parquet(current_path).with_columns(
+        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+    ).filter(pl.col("drive_id").is_in(drive_ids))
+    if current.height:
+        frames.append(current)
+    if missing_dates:
+        raise ValueError(
+            "Daily scoring requires all 30 preceding calendar days. Missing: "
+            + ", ".join(missing_dates[:10])
+            + (" …" if len(missing_dates) > 10 else "")
+        )
     if not frames:
         raise ValueError("No uploaded drives were found in the 30-day history window.")
-    frame = pl.concat(frames, how="diagonal_relaxed")
-    frame = frame.with_columns(
+    frame = pl.concat(frames, how="diagonal_relaxed").with_columns(
         pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
         pl.col("date").cast(pl.Date),
     ).sort("date")
-    return frame, [d.isoformat() for d in prior]
+    return frame, prior_dates
 
 
 def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
