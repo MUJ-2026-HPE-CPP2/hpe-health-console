@@ -3,6 +3,7 @@ import "./operator.css";
 import { FleetHeatmap } from "./FleetHeatmap";
 import {
   DayData,
+  DailyAction,
   DriveData,
   HistoryDay,
   ImportResult,
@@ -235,7 +236,7 @@ export default function OperatorApp() {
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
           {!error && (!date || !meta || (meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
-          {!error && date && meta && !meta.dates.includes(date) && <UploadedDay date={date} imports={dailyImports} navigate={navigate} />}
+          {!error && date && meta && !meta.dates.includes(date) && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} />}
           {!error && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
@@ -1417,23 +1418,70 @@ function Intake({ navigate }: { navigate: Nav }) {
 }
 
 
-function UploadedDay({ date, imports, navigate }: {
+function UploadedDay({ date, imports, navigate, page }: {
   date: string;
   imports: (Partial<ImportResult> & { scoring_status?: string })[];
   navigate: Nav;
+  page: string;
 }) {
   const [record, setRecord] = useState<ImportResult | null>(null);
+  const [actions, setActions] = useState<DailyAction[]>([]);
+  const [logs, setLogs] = useState<{ total: number; rows: Record<string, string | number | null>[]; scored: boolean } | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
     const match = imports.find((r) => r.accepted && r.date === date && r.id);
     if (!match?.id) { setRecord(null); return; }
     intakeApi.get(match.id).then(setRecord).catch(() => setRecord(null));
   }, [date, imports]);
+
+  useEffect(() => {
+    if (!record?.id) return;
+    intakeApi.actions(record.id).then((payload) => setActions(payload.actions ?? [])).catch(() => setActions([]));
+    if (page === "logs") intakeApi.logs(record.id, 1, 25).then(setLogs).catch(() => setLogs(null));
+  }, [record?.id, record?.scoring?.status, page, refreshKey]);
+
   const score = record?.scoring;
+  const sites = record?.site_breakdown ?? (record?.sites || []);
+  const pending = actions.filter((a) => a.status === "pending_approval");
+  const runDecision = async (action: DailyAction, approve: boolean) => {
+    if (!record?.id) return;
+    setBusyAction(action.action_id);
+    setActionError(null);
+    try {
+      await intakeApi.decideAction(record.id, action.action_id, approve);
+      setRefreshKey((v) => v + 1);
+    } catch (e) {
+      setActionError(String(e));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+  const actionRows = (rows: DailyAction[]) => (
+    <table className="ops-table">
+      <thead><tr><th>Drive</th><th>Site</th><th className="r">Failure risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+      <tbody>
+        {rows.map((a) => (
+          <tr key={a.action_id}>
+            <td className="mono">{a.drive_id}</td>
+            <td>{a.site ?? "–"}</td>
+            <td className="r num">{risk6(a.risk)}</td>
+            <td className="strong">{a.action}</td>
+            <td>{a.status === "pending_approval" ? "Pending approval" : a.status === "simulated" ? "Simulated" : a.status === "blocked" ? "Blocked by guardrail" : a.status}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={5} className="ops-empty">No actions for this date</td></tr>}
+      </tbody>
+    </table>
+  );
+
   return (
     <>
       <div className="ops-title-row">
-        <h1>Daily upload · {longDate(date)}</h1>
-        <span className="ops-day-label">Uploaded drive-log date</span>
+        <h1>{page === "approvals" ? "Approvals" : page === "actions" ? "Actions" : page === "sites" ? "Sites" : page === "logs" ? "Drive logs" : page === "history" ? "History" : "Daily upload"} · {longDate(date)}</h1>
+        <span className="ops-day-label">Uploaded drive-log date · simulation only</span>
       </div>
       {!record && <div className="ops-loading">Loading uploaded file…</div>}
       {record && <>
@@ -1451,31 +1499,90 @@ function UploadedDay({ date, imports, navigate }: {
             <span>Received <b>{record.received_at?.replace("T", " ").slice(0, 16) ?? "–"}</b></span>
           </div>
         </section>
-        <div className="ops-kpis ops-kpis-4">
-          <div className="ops-kpi"><div className="l">Drive logs</div><div className="v num">{fmt(record.drive_logs)}</div><div className="n">Uploaded for this date</div></div>
-          <div className="ops-kpi"><div className="l">Scored drives</div><div className="v num">{fmt(score?.scored_drives)}</div><div className="n">Frozen model output</div></div>
-          <div className="ops-kpi"><div className="l">At risk</div><div className="v num">{fmt(score?.at_risk)}</div><div className="n">Scored drives only</div></div>
-          <div className="ops-kpi"><div className="l">Not scored</div><div className="v num">{fmt(score?.not_scored_drives)}</div><div className="n">Insufficient / unavailable</div></div>
-        </div>
-        <div className="ops-two">
+
+        {page === "operations" && <>
+          <div className="ops-kpis ops-kpis-4">
+            <div className="ops-kpi"><div className="l">Drive logs</div><div className="v num">{fmt(record.drive_logs)}</div><div className="n">Uploaded for this date</div></div>
+            <div className="ops-kpi"><div className="l">Scored drives</div><div className="v num">{fmt(score?.scored_drives)}</div><div className="n">Frozen model output</div></div>
+            <div className="ops-kpi"><div className="l">At risk</div><div className="v num">{fmt(score?.at_risk)}</div><div className="n">Scored drives only</div></div>
+            <div className="ops-kpi"><div className="l">Pending approval</div><div className="v num">{fmt(pending.length)}</div><div className="n">Agent decisions awaiting operator</div></div>
+          </div>
           <section className="ops-card">
-            <h2>Sites in uploaded file</h2>
-            <table className="ops-table">
-              <thead><tr><th>Site</th><th className="r">Drive logs</th><th className="r">At risk</th></tr></thead>
-              <tbody>
-                {(record.site_breakdown ?? record.sites ?? []).map((site) => (
-                  <tr key={site.site}><td>{site.site}</td><td className="r num">{fmt(site.drive_logs)}</td><td className="r num">{fmt("at_risk" in site ? site.at_risk : undefined)}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="ops-card-head"><h2>Agent recommendations</h2><span className="ops-count">{actions.length} decisions</span></div>
+            {actionRows(actions)}
           </section>
+        </>}
+
+        {page === "actions" && <section className="ops-card">
+          <div className="ops-card-head"><h2>Daily agent actions</h2><span className="ops-count">Frozen model · MAPE-K · simulated</span></div>
+          {actionRows(actions)}
+          <p className="ops-note">No real drive writes, migration, or retirement operations are performed.</p>
+        </section>}
+
+        {page === "approvals" && <>
+          {actionError && <div className="ops-error">{actionError}</div>}
           <section className="ops-card">
-            <h2>Daily pipeline status</h2>
-            <p className="ops-note">{score?.reason ?? (score?.status === "done" ? "The uploaded date has been scored." : "The upload is stored in daily history. Scoring is not yet available for this date.")}</p>
-            <p className="ops-note">This date appears in the copied console date selector and History. Agent action, approval, and drive-level records appear only when the backend supplies them; this view does not invent decisions.</p>
-            <button className="ops-btn primary" onClick={() => navigate("/operations/intake")}>Open upload details</button>
+            <div className="ops-card-head"><h2>Awaiting approval</h2><span className="ops-count">{pending.length} pending</span></div>
+            {pending.map((a) => (
+              <div className="ops-approval" key={a.action_id}>
+                <div className="ops-drive-link">{a.drive_id}</div>
+                <div className="ops-sub">{a.site ?? "Site unavailable"} · {a.action}</div>
+                <dl className="ops-kv">
+                  <dt>Failure risk</dt><dd className="num strong">{risk6(a.risk)}</dd>
+                  <dt>Feature confidence</dt><dd className="num">{(a.feature_confidence * 100).toFixed(1)}%</dd>
+                  <dt>Feature maturity</dt><dd>{a.feature_maturity}</dd>
+                  <dt>Reason</dt><dd>{a.rationale ?? "Agent action requires operator review."}</dd>
+                </dl>
+                <div className="ops-btns">
+                  <button className="ops-btn primary" disabled={busyAction === a.action_id} onClick={() => runDecision(a, true)}>{busyAction === a.action_id ? "Saving…" : "Approve (simulated)"}</button>
+                  <button className="ops-btn" disabled={busyAction === a.action_id} onClick={() => runDecision(a, false)}>Decline</button>
+                </div>
+              </div>
+            ))}
+            {pending.length === 0 && <div className="ops-none">No daily actions are awaiting approval.</div>}
           </section>
-        </div>
+          <section className="ops-card"><h2>Other decisions</h2>{actionRows(actions.filter((a) => a.status !== "pending_approval"))}</section>
+        </>}
+
+        {page === "sites" && <section className="ops-card">
+          <h2>Sites in uploaded fleet</h2>
+          <table className="ops-table">
+            <thead><tr><th>Site</th><th className="r">Drive logs</th><th className="r">At risk</th><th className="r">Agent actions</th></tr></thead>
+            <tbody>
+              {sites.map((site) => (
+                <tr key={site.site}>
+                  <td>{site.site}</td><td className="r num">{fmt(site.drive_logs)}</td>
+                  <td className="r num">{fmt("at_risk" in site ? site.at_risk : undefined)}</td>
+                  <td className="r num">{actions.filter((a) => a.site === site.site).length}</td>
+                </tr>
+              ))}
+              {sites.length === 0 && <tr><td colSpan={4} className="ops-empty">No site metadata in this upload</td></tr>}
+            </tbody>
+          </table>
+        </section>}
+
+        {page === "logs" && <section className="ops-card">
+          <div className="ops-card-head"><h2>Uploaded drive logs</h2><span className="ops-count">{logs ? `${logs.rows.length} of ${fmt(logs.total)}` : "Loading…"}</span></div>
+          {logs && <table className="ops-table">
+            <thead><tr><th>Drive</th><th>Site</th><th className="r">Reallocated sectors</th><th className="r">Pending sectors</th><th className="r">Failure risk</th></tr></thead>
+            <tbody>{logs.rows.map((r, i) => <tr key={i}><td className="mono">{r.drive_id}</td><td>{String(r.datacenter ?? "–")}</td><td className="r num">{fmt(r.smart_5_raw as number | null)}</td><td className="r num">{fmt(r.smart_197_raw as number | null)}</td><td className="r num">{risk6(r.p_fail as number | null)}</td></tr>)}</tbody>
+          </table>}
+        </section>}
+
+        {page === "history" && <section className="ops-card">
+          <h2>Uploaded-date history</h2>
+          <table className="ops-table">
+            <thead><tr><th>Date</th><th>File</th><th className="r">Drive logs</th><th>Scoring</th></tr></thead>
+            <tbody>{imports.filter((u) => u.accepted && u.date).map((u) => <tr key={u.id} className={`clickable${u.date === date ? " selected" : ""}`} onClick={() => navigate("/operations", u.date)}><td>{longDate(u.date as string)}</td><td>{u.filename}</td><td className="r num">{fmt(u.drive_logs)}</td><td>{SCORE_STATUS[u.scoring_status ?? ""] ?? "Uploaded"}</td></tr>)}</tbody>
+          </table>
+        </section>}
+
+        {!["operations", "actions", "approvals", "sites", "logs", "history"].includes(page) && <section className="ops-card">
+          <h2>Daily pipeline status</h2>
+          <p className="ops-note">{score?.reason ?? (score?.status === "done" ? "The uploaded date has been scored." : "The upload is stored in daily history. Scoring is not yet available for this date.")}</p>
+          <p className="ops-note">Agent action, approval, and drive-level records are shown only when the backend supplies them. Every executor result is simulation-only.</p>
+          <button className="ops-btn primary" onClick={() => navigate("/operations/intake")}>Open upload details</button>
+        </section>}
       </>}
     </>
   );
