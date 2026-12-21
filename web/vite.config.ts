@@ -11,8 +11,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        index: resolve(__dirname, "index.html"),
-        daily: resolve(__dirname, "daily.html"),
+        index: resolve("index.html"),
+        daily: resolve("daily.html"),
       },
     },
   },
