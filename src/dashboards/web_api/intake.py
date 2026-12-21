@@ -257,6 +257,14 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
             ),
         }
     manifest = json.loads((reference / "manifest.json").read_text())
+    if not manifest.get("canonical_attribute_names"):
+        return {
+            "status": "not_scored",
+            "reason": (
+                "The feature reference is missing the training-time canonical SMART schema. "
+                "Rebuild Gold features in the ML repository and copy the complete reference."
+            ),
+        }
     if (
         "drive_age_days" in manifest.get("model_feature_columns", [])
         and not (reference / "drive_metadata.parquet").is_file()
