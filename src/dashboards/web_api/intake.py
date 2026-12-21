@@ -26,7 +26,7 @@ from typing import Any, BinaryIO
 import polars as pl
 import yaml
 
-from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
+from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS\nfrom src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -159,7 +159,7 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     mapped = mapped.with_columns(pl.col("drive_id").cast(pl.String))
     loc = [c for c in LOCATION_COLUMNS if c in df.columns]
     mapped_path = folder / f"bronze_{day.isoformat()}.parquet"
-    mapped.write_parquet(mapped_path, compression="zstd")
+    mapped.write_parquet(mapped_path, compression="zstd")\n    history = persist_daily_history(\n        date=day.isoformat(),\n        mapped_path=mapped_path,\n        raw_path=raw,\n        upload_id=folder.name,\n    )
     logs = df.select(
         [
             pl.col("serial_number").cast(pl.String).alias("drive_id"),
@@ -200,7 +200,7 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
         "mapped_columns": mapped.columns,
         "mapped_rows": mapped.height,
         "mapped_file": str(mapped_path),
-        "recorded_backblaze_day": bool(same_as_recorded),
+        "recorded_backblaze_day": bool(same_as_recorded),\n        "drive_history": history,
         "history": {
             "required_days": need,
             "prior_days_on_disk": len(prior_on_disk),
