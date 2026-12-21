@@ -177,14 +177,14 @@ def _build_gold(
     # Backblaze SMART raw columns are melted to canonical badness attributes,
     # then pivoted with the matching drive-day context.
     canonical = melt_smart_attributes(drive_day, id_columns=["drive_id", "date"])
-    attributes = manifest.get("available_attributes")
-    if not isinstance(attributes, list) or not attributes:
+    attribute_names = manifest.get("canonical_attribute_names")
+    if not isinstance(attribute_names, list) or not attribute_names:
         raise ValueError(
-            "Feature reference manifest has no training-time available_attributes list. "
+            "Feature reference manifest has no training-time canonical_attribute_names list. "
             "Rebuild the feature reference in the ML repository."
         )
     wide = pivot_badness_wide(
-        canonical, drive_day=drive_day, attribute_names=attributes
+        canonical, drive_day=drive_day, attribute_names=attribute_names
     )
     attrs, windows, spikes, secondary, secondary_windows = _feature_plan(
         wide.columns, feature_config
