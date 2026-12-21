@@ -90,7 +90,7 @@ export default function OperatorApp() {
       .meta()
       .then((m) => {
         setMeta(m);
-        setDate((d) => (d && m.dates.includes(d) ? d : m.default_date));
+        setDate((d) => d || m.default_date);
       })
       .catch(() => setError("The replay could not be loaded."));
   }, []);
@@ -1125,6 +1125,7 @@ function Intake({ navigate }: { navigate: Nav }) {
     } catch (e) {
       setErr(String(e));
     } finally {
+      window.dispatchEvent(new Event("daily-upload-updated"));
       setBusy(null);
     }
   };
