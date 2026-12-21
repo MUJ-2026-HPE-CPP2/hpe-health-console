@@ -2,7 +2,8 @@
 
     uv run python -m src.dashboards.web_api.app --bundle data/demo/q3_replay --port 8600
 
-or `make web-demo` (docs/web_frontend.md). The recorded replay remains read-only; daily intake and approvals are isolated.
+or `make web-demo` (docs/web_frontend.md). The recorded replay remains read-only; daily intake
+and approvals are isolated.
 """
 
 from __future__ import annotations
