@@ -16,6 +16,7 @@ import polars as pl
 import yaml
 
 from src.dashboards.web_api.daily_history import DEFAULT_HISTORY_ROOT, available_dates
+from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
 from src.features.confidence import add_feature_confidence
 from src.features.cross_vendor import (
     add_attribute_ratios,
@@ -72,6 +73,7 @@ def _read_raw_day(path: Path, day: dt.date) -> pl.DataFrame:
         raw = raw.with_columns(pl.lit(None, dtype=pl.Int64).alias("failure"))
     columns = [c for c in REQUIRED_COLUMNS if c in raw.columns and c != "failure"]
     columns += [c for c in OPTIONAL_SMART_COLUMNS if c in raw.columns]
+    columns.append("failure")
     if "capacity_bytes" not in columns:
         columns.insert(3, "capacity_bytes")
     return raw.select(columns).rename({"serial_number": "drive_id", "model": "drive_model"}).with_columns(
