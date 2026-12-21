@@ -17,3 +17,83 @@ def test_frozen_daily_thresholds_are_complete_and_ordered() -> None:
     thresholds = _load_thresholds()
     assert set(thresholds) == {"warn", "cordon", "migrate", "drain"}
     assert thresholds["warn"] < thresholds["cordon"] < thresholds["migrate"] < thresholds["drain"]
+
+
+def test_daily_agent_approval_resumes_only_after_operator_decision(tmp_path) -> None:
+    from langgraph.types import Command
+
+    from src.agent.deps import AgentDependencies, InMemoryActionLedger
+    from src.agent.graph import compiled_agent
+
+    calls = []
+
+    def guardrail(proposal):
+        return {
+            "action_id": proposal["action_id"],
+            "passed": True,
+            "violations": [],
+            "final_action": proposal["proposed_action"],
+        }
+
+    def execute(action):
+        calls.append(action["drive_id"])
+        return {"action_id": action["action_id"], "success": True, "simulated": True}
+
+    deps = AgentDependencies(
+        fleet_state_provider=lambda: {
+            "fleet_snapshot_id": "daily-test",
+            "drives": [
+                {
+                    "drive_id": "D-1",
+                    "p_fail": 0.95,
+                    "feature_confidence": 0.95,
+                    "feature_maturity": "MATURE",
+                    "stale_telemetry": False,
+                    "as_of": "2026-12-21",
+                }
+            ],
+        },
+        predictor=lambda snapshot: {"drives": snapshot["drives"]},
+        guardrail_evaluator=guardrail,
+        executor=execute,
+        validator=lambda _result: {
+            "data_integrity_ok": True,
+            "service_continuity_ok": True,
+            "quorum_ok": True,
+        },
+        action_ledger=InMemoryActionLedger(),
+        post_action_guardrail_evaluator=lambda *_args: {"passed": True, "violations": []},
+    )
+    plan_kwargs = {
+        "action_thresholds": {"warn": 0.3, "cordon": 0.6, "migrate": 0.8, "drain": 0.9},
+        "min_confidence_for_destructive_action": 0.8,
+        "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
+    }
+
+    with compiled_agent(
+        deps,
+        checkpoint_path=str(tmp_path / "approval.sqlite"),
+        plan_kwargs=plan_kwargs,
+    ) as app:
+        config = {"configurable": {"thread_id": "daily-approval-test"}}
+        app.invoke({}, config=config)
+        paused = app.get_state(config)
+        assert paused.values["human_review_required"] is True
+        assert paused.values["proposed_action"]["proposed_action"] == ActionTier.DRAIN.value
+        assert calls == []
+
+        app.invoke(
+            Command(
+                resume={
+                    "approved": True,
+                    "operator_id": "test-operator",
+                    "reason_code": "test-approved",
+                    "comment": "simulation test",
+                }
+            ),
+            config=config,
+        )
+        completed = app.get_state(config).values
+        assert completed["human_decision"] == "approved"
+        assert completed["execution_result"]["simulated"] is True
+        assert calls == ["D-1"]
