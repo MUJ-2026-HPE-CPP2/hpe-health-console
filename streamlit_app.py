@@ -135,7 +135,9 @@ if "selected_day" not in st.session_state or st.session_state.selected_day not i
 # Header/date selector
 head_left, head_right = st.columns([5, 2])
 with head_left:
-    st.markdown('<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span><span>Recorded replay · Q3 2026</span></div>', unsafe_allow_html=True)
+    source_label = (meta.get("date_sources") or {}).get(selected, "q3_replay")
+    source_text = "Daily CSV upload" if source_label == "daily_upload" else "Recorded replay · Q3 2026"
+    st.markdown(f'<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span><span>{source_text}</span></div>', unsafe_allow_html=True)
 with head_right:
     selected = st.selectbox("Replay date", dates, index=dates.index(st.session_state.selected_day) if st.session_state.selected_day in dates else 0, label_visibility="collapsed", format_func=lambda x: date.fromisoformat(x).strftime("%-d %b %Y"))
     st.session_state.selected_day = selected
@@ -150,6 +152,13 @@ sites = day.get("sites", [])
 
 if page == "Operations":
     st.markdown(f'<div style="display:flex;justify-content:space-between;align-items:center"><h1>Operations</h1><span class="muted">{date.fromisoformat(selected).strftime("%A, %-d %B %Y")}</span></div>', unsafe_allow_html=True)
+    if day.get("source") == "daily_upload":
+        if day.get("scoring_status") == "done":
+            st.success("Daily upload scored with the frozen model. Agent actions are simulated; no hardware is controlled.")
+        elif day.get("scoring_status") in ("not_scored", "failed"):
+            st.warning("This upload is saved and visible, but has not produced model scores yet: " + str(day.get("scoring_reason") or "Open Drive log intake to review scoring readiness and run scoring."))
+        else:
+            st.info("This is a daily CSV upload, not a live drive connection.")
     cols = st.columns(5)
     cards = [
         ("Drive logs", k.get("drive_logs"), "Received today", False),
@@ -221,6 +230,8 @@ elif page == "Actions":
     st.title("Actions")
     st.caption("Recorded actions for the selected replay date.")
     table(queue, ["drive_id", "site", "model", "risk", "action", "status", "hold_reason"], 650)
+    if day.get("source") == "daily_upload" and day.get("scoring_status") != "done":
+        st.warning("No model-generated action queue is available until scoring completes.")
 
 elif page == "Approvals":
     st.title("Approvals")
@@ -261,6 +272,8 @@ elif page == "Approvals":
 elif page == "Sites":
     st.title("Sites")
     table(sites, ["site", "at_risk", "drive_logs", "share"], 600)
+    if day.get("source") == "daily_upload" and day.get("scoring_status") != "done":
+        st.info("Site drive counts are available from intake; risk counts require successful scoring.")
     if sites:
         frame = pd.DataFrame(sites).sort_values("at_risk", ascending=False)
         st.bar_chart(frame.set_index("site")[["at_risk"]], height=260)
