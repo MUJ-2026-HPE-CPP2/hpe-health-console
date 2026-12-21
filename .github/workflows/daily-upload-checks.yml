@@ -30,9 +30,10 @@ jobs:
             src/dashboards/web_api/app.py \
             src/agent/nodes.py \
             tests/test_daily_history.py \
-            tests/test_daily_scoring_history.py
+            tests/test_daily_scoring_history.py \\
+            tests/test_daily_agent.py
       - name: Test daily upload history
-        run: uv run pytest -q tests/test_daily_history.py tests/test_daily_scoring_history.py
+        run: uv run pytest -q tests/test_daily_history.py tests/test_daily_scoring_history.py tests/test_daily_agent.py
 
   frontend:
     runs-on: ubuntu-latest
