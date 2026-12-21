@@ -254,6 +254,18 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
                 "Build features in the ML repository and make the exported references available."
             ),
         }
+    manifest = json.loads((reference / "manifest.json").read_text())
+    if (
+        "drive_age_days" in manifest.get("model_feature_columns", [])
+        and not (reference / "drive_metadata.parquet").is_file()
+    ):
+        return {
+            "status": "not_scored",
+            "reason": (
+                "The frozen drive lifecycle metadata is missing. Rebuild Gold features in the "
+                "ML repository and copy the complete feature-reference directory."
+            ),
+        }
     return {"status": "ready", "reason": None}
 
 
