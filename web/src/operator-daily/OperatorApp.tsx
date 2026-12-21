@@ -236,7 +236,7 @@ export default function OperatorApp() {
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
           {!error && (!date || !meta || (meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
-          {!error && date && meta && !meta.dates.includes(date) && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} />}
+          {!error && date && meta && !meta.dates.includes(date) && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} driveId={route.drive} />}
           {!error && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
@@ -1442,11 +1442,12 @@ function Intake({ navigate }: { navigate: Nav }) {
 }
 
 
-function UploadedDay({ date, imports, navigate, page }: {
+function UploadedDay({ date, imports, navigate, page, driveId }: {
   date: string;
   imports: (Partial<ImportResult> & { scoring_status?: string })[];
   navigate: Nav;
   page: string;
+  driveId: string | null;
 }) {
   const [record, setRecord] = useState<ImportResult | null>(null);
   const [actions, setActions] = useState<DailyAction[]>([]);
@@ -1465,7 +1466,7 @@ function UploadedDay({ date, imports, navigate, page }: {
   useEffect(() => {
     if (!record?.id) return;
     intakeApi.actions(record.id).then((payload) => setActions(payload.actions ?? [])).catch(() => setActions([]));
-    if (page === "logs") intakeApi.logs(record.id, 1, 25).then(setLogs).catch(() => setLogs(null));
+    if (page === "logs" || page === "drive") intakeApi.logs(record.id, 1, 200).then(setLogs).catch(() => setLogs(null));
   }, [record?.id, record?.scoring?.status, page, refreshKey]);
 
   useEffect(() => {
@@ -1511,7 +1512,7 @@ function UploadedDay({ date, imports, navigate, page }: {
       <tbody>
         {rows.map((a) => (
           <tr key={a.action_id}>
-            <td className="mono">{a.drive_id}</td>
+            <td><button className="ops-linkbtn mono" onClick={() => navigate(`/operations/drives/${encodeURIComponent(a.drive_id)}`, date)}>{a.drive_id}</button></td>
             <td>{a.site ?? "–"}</td>
             <td className="r num">{risk6(a.risk)}</td>
             <td className="strong">{a.action}</td>
@@ -1628,6 +1629,48 @@ function UploadedDay({ date, imports, navigate, page }: {
               {sites.length === 0 && <tr><td colSpan={4} className="ops-empty">No site metadata in this upload</td></tr>}
             </tbody>
           </table>
+        </section>}
+
+        {page === "drive" && <section className="ops-card">
+          <div className="ops-card-head"><h2>Uploaded drive details</h2><span className="ops-count">Daily snapshot · {date}</span></div>
+          {(() => {
+            const normalizedId = (driveId ?? "").trim().toUpperCase();
+            const drive = logs?.rows.find((row) => String(row.drive_id ?? "").trim().toUpperCase() === normalizedId);
+            const driveActions = actions.filter((action) => action.drive_id.trim().toUpperCase() === normalizedId);
+            if (!drive) return <div className="ops-none">Drive {driveId ?? ""} was not found in this uploaded daily file.</div>;
+            const smartFields = [
+              ["Reallocated sectors", "smart_5_raw"],
+              ["Reported uncorrectable", "smart_187_raw"],
+              ["Command timeout", "smart_188_raw"],
+              ["Pending sectors", "smart_197_raw"],
+              ["Offline uncorrectable", "smart_198_raw"],
+              ["Seek errors", "smart_7_raw"],
+              ["Power-on hours", "smart_9_raw"],
+              ["Temperature", "smart_194_raw"],
+              ["UDMA CRC errors", "smart_199_raw"],
+              ["Reallocation events", "smart_196_raw"],
+            ] as const;
+            return <>
+              <div className="ops-kpis ops-kpis-4">
+                <div className="ops-kpi"><div className="l">Failure risk</div><div className="v num">{risk6(drive.p_fail as number | null)}</div><div className="n">Frozen model output</div></div>
+                <div className="ops-kpi"><div className="l">Feature confidence</div><div className="v num">{drive.feature_confidence == null ? "–" : `${(Number(drive.feature_confidence) * 100).toFixed(1)}%`}</div><div className="n">Input reliability</div></div>
+                <div className="ops-kpi"><div className="l">Maturity</div><div className="v">{String(drive.feature_maturity ?? "–")}</div><div className="n">History quality</div></div>
+                <div className="ops-kpi"><div className="l">Agent actions</div><div className="v num">{driveActions.length}</div><div className="n">Simulation only</div></div>
+              </div>
+              <dl className="ops-kv">
+                <dt>Drive ID</dt><dd className="mono">{String(drive.drive_id)}</dd>
+                <dt>Model</dt><dd>{String(drive.drive_model ?? "–")}</dd>
+                <dt>Site</dt><dd>{String(drive.datacenter ?? "–")}</dd>
+                <dt>Telemetry</dt><dd>{drive.stale_telemetry_flag ? "Stale" : "Current"}</dd>
+              </dl>
+              <h3>SMART attributes</h3>
+              <table className="ops-table"><thead><tr><th>Attribute</th><th className="r">Value</th></tr></thead>
+                <tbody>{smartFields.map(([label, key]) => <tr key={key}><td>{label}</td><td className="r num">{fmt(drive[key] as number | null)}</td></tr>)}</tbody>
+              </table>
+              <h3>Agent decisions</h3>
+              {actionRows(driveActions)}
+            </>;
+          })()}
         </section>}
 
         {page === "logs" && <section className="ops-card">
