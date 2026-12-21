@@ -2,7 +2,8 @@
 
 This is the planned way daily drive logs would arrive. It validates an uploaded daily
 health file, maps it with the same column mapping as `src.ingest.backblaze`, and keeps the
-mapped rows under data/intake/ (never in the replay bundle, the score cache or data/audit).
+original and mapped upload under data/intake/, and adds an immutable date partition
+under data/drive_history/ (never modifying the Q3 replay bundle).
 
 Scoring: a day's failure risk needs about 30 days of prior daily history per drive
 (configs/data.yaml feature_maturity.min_history_days). When the uploaded day is a recorded
