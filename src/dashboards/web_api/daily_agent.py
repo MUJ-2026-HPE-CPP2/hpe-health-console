@@ -292,8 +292,20 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
     }
 
 
+def _resolve_original_upload(iid: str) -> str:
+    result_path = Path("data/intake") / iid / "result.json"
+    if not result_path.is_file():
+        return iid
+    result = json.loads(result_path.read_text())
+    history = result.get("drive_history") or {}
+    if history.get("status") == "duplicate" and history.get("original_upload_id"):
+        return str(history["original_upload_id"])
+    return iid
+
+
 def get_actions(iid: str) -> dict[str, Any]:
-    folder = Path("data/intake") / iid
+    original_id = _resolve_original_upload(iid)
+    folder = Path("data/intake") / original_id
     return _read_records(folder / "actions.json")
 
 
@@ -306,6 +318,7 @@ def decide_action(
     reason_code: str,
     comment: str | None = None,
 ) -> dict[str, Any]:
+    iid = _resolve_original_upload(iid)
     folder, checkpoint_path, ledger_path = _paths(iid)
     path = folder / "actions.json"
     payload = _read_records(path)
