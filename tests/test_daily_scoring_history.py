@@ -88,6 +88,7 @@ def test_daily_history_rejects_duplicate_drive_rows(tmp_path: Path) -> None:
 def test_scoring_plan_requires_matching_frozen_feature_references(
     tmp_path: Path, monkeypatch
 ) -> None:
+    import hashlib
     import json
 
     from src.dashboards.web_api.intake import scoring_plan
@@ -114,6 +115,12 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
         json.dumps(
             {
                 "feature_version": 1,
+                "features_config_sha256": hashlib.sha256(
+                    (config / "features.yaml").read_bytes()
+                ).hexdigest(),
+                "data_config_sha256": hashlib.sha256(
+                    (config / "data.yaml").read_bytes()
+                ).hexdigest(),
                 "canonical_attribute_names": ["reallocated_sector_count"],
                 "model_feature_columns": ["drive_age_days"],
             }
