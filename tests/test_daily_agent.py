@@ -97,3 +97,62 @@ def test_daily_agent_approval_resumes_only_after_operator_decision(tmp_path) -> 
         assert completed["human_decision"] == "approved"
         assert completed["execution_result"]["simulated"] is True
         assert calls == ["D-1"]
+
+
+def test_hard_guardrail_blocks_without_an_approval_override(tmp_path) -> None:
+    from src.agent.deps import AgentDependencies, InMemoryActionLedger
+    from src.agent.graph import compiled_agent
+
+    calls = []
+
+    def guardrail(proposal):
+        return {
+            "action_id": proposal["action_id"],
+            "passed": False,
+            "violations": [
+                {"rule_id": "HARD_QUORUM", "severity": "hard", "message": "quorum would be lost"}
+            ],
+            "final_action": proposal["proposed_action"],
+        }
+
+    deps = AgentDependencies(
+        fleet_state_provider=lambda: {
+            "fleet_snapshot_id": "daily-hard-block-test",
+            "drives": [
+                {
+                    "drive_id": "D-2",
+                    "p_fail": 0.95,
+                    "feature_confidence": 0.95,
+                    "feature_maturity": "MATURE",
+                    "stale_telemetry": False,
+                    "as_of": "2026-12-21",
+                }
+            ],
+        },
+        predictor=lambda snapshot: {"drives": snapshot["drives"]},
+        guardrail_evaluator=guardrail,
+        executor=lambda action: calls.append(action["drive_id"]),
+        validator=lambda _result: {
+            "data_integrity_ok": True,
+            "service_continuity_ok": True,
+            "quorum_ok": True,
+        },
+        action_ledger=InMemoryActionLedger(),
+        post_action_guardrail_evaluator=lambda *_args: {"passed": True, "violations": []},
+    )
+    with compiled_agent(
+        deps,
+        checkpoint_path=str(tmp_path / "hard-block.sqlite"),
+        plan_kwargs={
+            "action_thresholds": {"warn": 0.3, "cordon": 0.6, "migrate": 0.8, "drain": 0.9},
+            "min_confidence_for_destructive_action": 0.8,
+            "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
+        },
+    ) as app:
+        config = {"configurable": {"thread_id": "daily-hard-block-test"}}
+        app.invoke({"run_id": "hard-block-run"}, config=config)
+        state = app.get_state(config).values
+        assert state["guardrail_result"]["passed"] is False
+        assert state["human_review_required"] is False
+        assert state["execution_result"] is None
+        assert calls == []
