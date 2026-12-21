@@ -26,7 +26,8 @@ from typing import Any, BinaryIO
 import polars as pl
 import yaml
 
-from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS\nfrom src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
+from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
+from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -77,7 +78,7 @@ def receive(stream: BinaryIO, filename: str) -> dict[str, Any]:
         shutil.copyfileobj(stream, out, 1 << 20)
     try:
         result = validate_and_map(raw, folder, filename)
-    except IntakeError as e:
+    except (IntakeError, HistoryConflict) as e:
         result = {"id": iid, "filename": filename, "accepted": False, "errors": [str(e)]}
     except Exception as e:  # unreadable file
         result = {
@@ -159,7 +160,13 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     mapped = mapped.with_columns(pl.col("drive_id").cast(pl.String))
     loc = [c for c in LOCATION_COLUMNS if c in df.columns]
     mapped_path = folder / f"bronze_{day.isoformat()}.parquet"
-    mapped.write_parquet(mapped_path, compression="zstd")\n    history = persist_daily_history(\n        date=day.isoformat(),\n        mapped_path=mapped_path,\n        raw_path=raw,\n        upload_id=folder.name,\n    )
+    mapped.write_parquet(mapped_path, compression="zstd")
+    history = persist_daily_history(
+        date=day.isoformat(),
+        mapped_path=mapped_path,
+        raw_path=raw,
+        upload_id=folder.name,
+    )
     logs = df.select(
         [
             pl.col("serial_number").cast(pl.String).alias("drive_id"),
@@ -200,7 +207,8 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
         "mapped_columns": mapped.columns,
         "mapped_rows": mapped.height,
         "mapped_file": str(mapped_path),
-        "recorded_backblaze_day": bool(same_as_recorded),\n        "drive_history": history,
+        "recorded_backblaze_day": bool(same_as_recorded),
+        "drive_history": history,
         "history": {
             "required_days": need,
             "prior_days_on_disk": len(prior_on_disk),
