@@ -1108,6 +1108,22 @@ function Intake({ navigate }: { navigate: Nav }) {
     return () => clearInterval(t);
   }, [res]);
 
+  const retryScore = async () => {
+    if (!res?.id) return;
+    setErr(null);
+    setBusy("Checking history and feature references…");
+    try {
+      await intakeApi.score(res.id);
+      setRes(await intakeApi.get(res.id));
+      refreshList();
+      window.dispatchEvent(new Event("daily-upload-updated"));
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const onFile = async (file: File) => {
     setErr(null);
     setBusy("Checking file…");
@@ -1329,6 +1345,9 @@ function Intake({ navigate }: { navigate: Nav }) {
                 )}
                 {sc && (sc.status === "not_scored" || sc.status === "failed") && <p className="ink-small">{sc.reason}</p>}
                 {sc && (sc.status === "running" || sc.status === "ready") && <p className="ink-small">Scoring…</p>}
+                {sc && (sc.status === "not_scored" || sc.status === "failed") && (
+                  <button className="ops-btn" onClick={retryScore} disabled={!!busy}>Retry scoring</button>
+                )}
               </section>
             </div>
           </div>
