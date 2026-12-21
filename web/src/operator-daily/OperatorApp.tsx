@@ -1571,7 +1571,7 @@ function UploadedDay({ date, imports, navigate, page }: {
               {sites.map((site) => (
                 <tr key={site.site}>
                   <td>{site.site}</td><td className="r num">{fmt(site.drive_logs)}</td>
-                  <td className="r num">{fmt("at_risk" in site ? site.at_risk : undefined)}</td>
+                  <td className="r num">{fmt(("at_risk" in site ? site.at_risk : undefined) as number | null | undefined)}</td>
                   <td className="r num">{actions.filter((a) => a.site === site.site).length}</td>
                 </tr>
               ))}
