@@ -5,11 +5,11 @@ health file, maps it with the same column mapping as `src.ingest.backblaze`, and
 original and mapped upload under data/intake/, and adds an immutable date partition
 under data/drive_history/ (never modifying the Q3 replay bundle).
 
-Scoring: a day's failure risk needs about 30 days of prior daily history per drive
-(configs/data.yaml feature_maturity.min_history_days). When the uploaded day is a recorded
-Backblaze day whose 30 prior days are on disk, the day is scored with the frozen scorer
-through the existing feature and scoring code, reading the history from disk, and the result
-is compared with the recorded replay scores. Otherwise the logs are shown without scores.
+Scoring: an uploaded date is scored from the 30 preceding calendar days plus the
+current upload. The daily feature builder uses the training-time SMART attribute schema,
+expected-by-model coverage and model-family z-score references exported by the ML repository,
+then invokes the frozen two-stage scorer. New-date results are stored separately from the Q3
+replay and are never written back into the recorded bundle.
 """
 
 from __future__ import annotations
