@@ -1489,7 +1489,7 @@ function UploadedDay({ date, imports, navigate, page }: {
             <td>{a.site ?? "–"}</td>
             <td className="r num">{risk6(a.risk)}</td>
             <td className="strong">{a.action}</td>
-            <td>{a.status === "pending_approval" ? "Pending approval" : a.status === "simulated" ? "Simulated" : a.status === "blocked" ? "Blocked by guardrail" : a.status}</td>
+            <td>{a.status === "pending_approval" ? "Pending approval" : a.status === "simulated" ? "Simulated" : a.status === "blocked" ? "Blocked by guardrail" : a.status === "awaiting_prior_approval" ? "Held until prior approval" : a.status}</td>
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={5} className="ops-empty">No actions for this date</td></tr>}
