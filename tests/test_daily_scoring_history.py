@@ -85,7 +85,9 @@ def test_daily_history_rejects_duplicate_drive_rows(tmp_path: Path) -> None:
         _history_frame(day, ["D1"], history_root=root)
 
 
-def test_scoring_plan_requires_matching_frozen_feature_references(tmp_path: Path, monkeypatch) -> None:
+def test_scoring_plan_requires_matching_frozen_feature_references(
+    tmp_path: Path, monkeypatch
+) -> None:
     import json
 
     from src.dashboards.web_api.intake import scoring_plan
@@ -98,7 +100,12 @@ def test_scoring_plan_requires_matching_frozen_feature_references(tmp_path: Path
     model.mkdir(parents=True)
     reference = tmp_path / "data" / "gold" / "feature_reference" / "v1"
     reference.mkdir(parents=True)
-    for name in ("expected_by_model.parquet", "model_family_zscore_stats.parquet", "drive_metadata.parquet"):
+    reference_files = (
+        "expected_by_model.parquet",
+        "model_family_zscore_stats.parquet",
+        "drive_metadata.parquet",
+    )
+    for name in reference_files:
         (reference / name).write_bytes(b"fixture")
     (reference / "manifest.json").write_text(
         json.dumps(
