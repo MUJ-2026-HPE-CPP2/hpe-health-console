@@ -259,6 +259,11 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
             ),
         }
     manifest = json.loads((reference / "manifest.json").read_text())
+    if int(manifest.get("feature_version", -1)) != int(features["version"]):
+        return {
+            "status": "not_scored",
+            "reason": "Feature reference version does not match configs/features.yaml.",
+        }
     if not manifest.get("canonical_attribute_names"):
         return {
             "status": "not_scored",
