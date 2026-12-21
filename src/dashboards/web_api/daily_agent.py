@@ -190,6 +190,8 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                 else:
                     status = "not_executed"
                 tier = str(proposal.get("proposed_action", "monitor"))
+                if state.get("execution_result") and tier == ActionTier.DRAIN.value:
+                    build_operational_state().complete_drain(str(proposal.get("action_id")))
                 records.append(
                     {
                         "action_id": proposal.get("action_id"),
@@ -302,6 +304,8 @@ def decide_action(
         }
         action["execution"] = state.get("execution_result")
         action["validation"] = state.get("validation_result")
+        if state.get("execution_result") and action.get("action_tier") == ActionTier.DRAIN.value:
+            build_operational_state().complete_drain(action_id)
     finally:
         ledger.close()
 
