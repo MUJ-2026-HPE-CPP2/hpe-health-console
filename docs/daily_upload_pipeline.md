@@ -7,7 +7,7 @@ The daily-upload implementation is isolated on `feature/daily-upload-frontend-co
 The console needs three inputs before it can score a new upload:
 
 1. The frozen scorer already tracked at `frozen_runs/stack_chrono_h30_seed0/`.
-2. The prior 30 calendar days of Backblaze CSV files under `data/raw/backblaze/YYYY-MM-DD.csv`, or equivalent committed daily partitions under `data/drive_history/date=YYYY-MM-DD/`.
+2. The prior 30 calendar days of Backblaze CSV files under the **console repository** at `data/raw/backblaze/YYYY-MM-DD.csv`, or equivalent daily partitions under `data/drive_history/date=YYYY-MM-DD/`. If your historical CSVs currently live only in the ML repository, copy the required prior-day files into the console repository (or seed the console history by uploading those days). The current day itself is supplied through the upload screen.
 3. The fleet-wide feature references produced by the ML repository's `feature/export-daily-feature-reference` branch.
 
 In the ML repository, build Silver and Gold features using the same frozen training cutoff as the scorer:
