@@ -114,6 +114,35 @@ def create_app(
             raise HTTPException(404, "no such import")
         return intake.score_import(iid, svc)
 
+    @app.get("/api/intake/{iid}/actions")
+    def intake_actions(iid: str) -> dict[str, Any]:
+        if intake.get(iid) is None:
+            raise HTTPException(404, "no such import")
+        from src.dashboards.web_api.daily_agent import get_actions
+
+        return get_actions(iid)
+
+    @app.post("/api/intake/{iid}/actions/{action_id}/decision")
+    async def intake_action_decision(iid: str, action_id: str, request: Request) -> dict[str, Any]:
+        if intake.get(iid) is None:
+            raise HTTPException(404, "no such import")
+        body = await request.json()
+        from src.dashboards.web_api.daily_agent import decide_action
+
+        try:
+            return decide_action(
+                iid,
+                action_id,
+                approve=bool(body.get("approve")),
+                operator_id=str(body.get("operator_id", "")),
+                reason_code=str(body.get("reason_code", "")),
+                comment=body.get("comment"),
+            )
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
     @app.get("/api/intake/{iid}/logs")
     def intake_logs(
         iid: str,
