@@ -135,7 +135,9 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     if null_serial:
         warnings.append(f"{null_serial} rows without a serial number were skipped")
     if dup:
-        raise IntakeError(f"{dup} duplicate drive rows on the same day; expected one row per drive.")
+        raise IntakeError(
+            f"{dup} duplicate drive rows on the same day; expected one row per drive."
+        )
 
     present_core = [c for c in CORE_SMART if c in df.columns]
     present_ctx = [c for c in CONTEXT_SMART if c in df.columns]
