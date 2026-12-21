@@ -39,7 +39,9 @@ def _paths(iid: str) -> tuple[Path, Path, Path]:
 def _load_thresholds() -> dict[str, float]:
     model_cfg = yaml.safe_load(Path("configs/model.yaml").read_text())
     tier_rule = model_cfg.get("threshold", {}).get("tier_rule", "lift")
-    artifact = Path("frozen_runs/stack_chrono_h30_seed0/agent_thresholds_stack_chrono_h30_seed0.json")
+    artifact = Path(
+        "frozen_runs/stack_chrono_h30_seed0/agent_thresholds_stack_chrono_h30_seed0.json"
+    )
     if not artifact.is_file():
         raise FileNotFoundError(f"Frozen action thresholds not found: {artifact}")
     raw = json.loads(artifact.read_text())
@@ -161,7 +163,9 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                 checkpoint_path=str(checkpoint_path),
                 plan_kwargs={
                     "action_thresholds": thresholds,
-                    "min_confidence_for_destructive_action": settings.min_confidence_for_destructive_action,
+                    "min_confidence_for_destructive_action": (
+                        settings.min_confidence_for_destructive_action
+                    ),
                     "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
                 },
             ) as app:
@@ -224,7 +228,9 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
             "upload_id": iid,
             "date": str(scored["date"][0]) if scored.height else None,
             "model_version": "stack_chrono_h30_seed0",
-            "feature_version": int(yaml.safe_load(Path("configs/features.yaml").read_text())["version"]),
+            "feature_version": int(
+                yaml.safe_load(Path("configs/features.yaml").read_text())["version"]
+            ),
             "simulation_only": True,
             "actions": records,
         }
@@ -277,7 +283,9 @@ def decide_action(
             checkpoint_path=str(checkpoint_path),
             plan_kwargs={
                 "action_thresholds": thresholds,
-                "min_confidence_for_destructive_action": settings.min_confidence_for_destructive_action,
+                "min_confidence_for_destructive_action": (
+                    settings.min_confidence_for_destructive_action
+                ),
                 "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
             },
         ) as app:
