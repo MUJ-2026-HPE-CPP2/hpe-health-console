@@ -206,6 +206,7 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                         "approval_required": False,
                         "previous_upload_id": prior_pending.get("upload_id"),
                         "previous_action_id": prior_pending.get("action_id"),
+                        "previous_action_date": prior_pending.get("date"),
                         "rationale": (
                             "A previous daily action for this drive is still awaiting approval."
                         ),
