@@ -297,7 +297,7 @@ def score_import(iid: str, svc: Any) -> dict[str, Any]:
         if original_result_path.is_file():
             original = json.loads(original_result_path.read_text())
             if (original.get("scoring") or {}).get("status") == "done":
-                for name in ("scores.parquet", "actions.json"):
+                for name in ("scores.parquet",):
                     source = original_folder / name
                     if source.is_file():
                         (folder / name).write_bytes(source.read_bytes())
