@@ -83,3 +83,34 @@ def test_daily_history_rejects_duplicate_drive_rows(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="duplicate drive rows"):
         _history_frame(day, ["D1"], history_root=root)
+
+
+def test_scoring_plan_requires_matching_frozen_feature_references(tmp_path: Path, monkeypatch) -> None:
+    import json
+
+    from src.dashboards.web_api.intake import scoring_plan
+
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "configs"
+    config.mkdir()
+    (config / "features.yaml").write_text("version: 1\n")
+    model = tmp_path / "frozen_runs" / "stack_chrono_h30_seed0"
+    model.mkdir(parents=True)
+    reference = tmp_path / "data" / "gold" / "feature_reference" / "v1"
+    reference.mkdir(parents=True)
+    for name in ("expected_by_model.parquet", "model_family_zscore_stats.parquet", "drive_metadata.parquet"):
+        (reference / name).write_bytes(b"fixture")
+    (reference / "manifest.json").write_text(
+        json.dumps(
+            {
+                "feature_version": 1,
+                "canonical_attribute_names": ["reallocated_sector_count"],
+                "model_feature_columns": ["drive_age_days"],
+            }
+        )
+    )
+
+    assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "ready"
+
+    (reference / "drive_metadata.parquet").unlink()
+    assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "not_scored"
