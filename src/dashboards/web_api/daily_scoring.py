@@ -283,6 +283,16 @@ def _build_gold(
             .otherwise(pl.lit("WARMUP"))
             .alias("feature_maturity")
         )
+    if "feature_maturity" not in gold.columns:
+        min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
+        gold = gold.with_columns(
+            pl.when(pl.col("stale_telemetry_flag"))
+            .then(pl.lit("STALE"))
+            .when(pl.col("date").n_unique().over("drive_id") >= min_days)
+            .then(pl.lit("MATURE"))
+            .otherwise(pl.lit("WARMUP"))
+            .alias("feature_maturity")
+        )
     gold = gold.filter(pl.col("date") == day)
 
     required = manifest.get("model_feature_columns", [])
