@@ -32,8 +32,10 @@ const NAV = [
 ];
 
 function parseRoute() {
-  const p = window.location.pathname.replace(/\/+$/, "") || "/operations";
-  const q = new URLSearchParams(window.location.search);
+  const routeText = window.location.hash.replace(/^#/, "") || "/operations";
+  const [routePath, routeQuery = ""] = routeText.split("?");
+  const p = routePath.replace(/\/+$/, "") || "/operations";
+  const q = new URLSearchParams(routeQuery || window.location.search.replace(/^\?/, ""));
   const m = p.match(/^\/operations\/drives\/(.+)$/);
   let page = "operations";
   if (m) page = "drive";
@@ -52,6 +54,9 @@ export default function OperatorApp() {
   const [date, setDate] = useState<string | null>(route.query.get("date"));
   const [day, setDay] = useState<DayData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dailyImports, setDailyImports] = useState<(Partial<ImportResult> & { scoring_status?: string })[]>([]);
+  const refreshDailyImports = useCallback(() => { intakeApi.list().then(setDailyImports).catch(() => undefined); }, []);
+  const availableDates = useMemo(() => Array.from(new Set([...(meta?.dates ?? []), ...dailyImports.filter((r) => r.accepted && r.date).map((r) => r.date as string)])).sort(), [meta, dailyImports]);
   const [decisions, setDecisions] = useState<Decisions>(() => {
     try {
       return JSON.parse(sessionStorage.getItem("ops-decisions") || "{}") as Decisions;
@@ -68,9 +73,17 @@ export default function OperatorApp() {
       if (d) setDate(d);
     };
     window.addEventListener("popstate", onPop);
-    document.title = "Drive Health · Operations";
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    document.title = "Drive Health · Daily Upload Console";
+    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", onPop); };
   }, []);
+
+  useEffect(() => {
+    refreshDailyImports();
+    const onDailyUpload = () => refreshDailyImports();
+    window.addEventListener("daily-upload-updated", onDailyUpload);
+    return () => window.removeEventListener("daily-upload-updated", onDailyUpload);
+  }, [refreshDailyImports]);
 
   useEffect(() => {
     ops
@@ -83,7 +96,8 @@ export default function OperatorApp() {
   }, []);
 
   useEffect(() => {
-    if (!date) return;
+    if (!date || !meta) return;
+    if (!meta.dates.includes(date)) { setDay(null); return; }
     let live = true;
     ops
       .day(date)
@@ -92,7 +106,7 @@ export default function OperatorApp() {
     return () => {
       live = false;
     };
-  }, [date]);
+  }, [date, meta]);
 
   const navigate = useCallback(
     (path: string, d?: string | null, extra?: Record<string, string>) => {
@@ -101,7 +115,7 @@ export default function OperatorApp() {
       if (dd) q.set("date", dd);
       for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
       const url = `${path}${q.toString() ? `?${q}` : ""}`;
-      window.history.pushState({}, "", url);
+      window.history.pushState({}, "", `${window.location.pathname}#${url}`);
       setRoute(parseRoute());
       window.scrollTo(0, 0);
     },
@@ -110,9 +124,11 @@ export default function OperatorApp() {
 
   const changeDate = (d: string) => {
     setDate(d);
-    const q = new URLSearchParams(window.location.search);
+    const current = window.location.hash.replace(/^#/, "") || "/operations";
+    const [path, query = ""] = current.split("?");
+    const q = new URLSearchParams(query);
     q.set("date", d);
-    window.history.replaceState({}, "", `${window.location.pathname}?${q}`);
+    window.history.replaceState({}, "", `${window.location.pathname}#${path}?${q}`);
   };
 
   const decide = (key: string, v: Decision | null) => {
@@ -131,7 +147,7 @@ export default function OperatorApp() {
     ? day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length
     : 0;
 
-  const idx = meta && date ? meta.dates.indexOf(date) : -1;
+  const idx = date ? availableDates.indexOf(date) : -1;
 
   return (
     <div className="ops">
@@ -143,13 +159,13 @@ export default function OperatorApp() {
           {meta?.sample && <span className="ops-sample">SAMPLE DATA</span>}
         </div>
         <div className="ops-top-right">
-          <span className="ops-replay">Recorded replay · Q3 2026</span>
+          <span className="ops-replay">Recorded replay + daily uploads</span>
           {meta && date && (
             <div className="ops-date">
               <button
                 aria-label="Previous day"
                 disabled={idx <= 0}
-                onClick={() => changeDate(meta.dates[idx - 1])}
+                onClick={() => changeDate(availableDates[idx - 1])}
               >
                 ‹
               </button>
@@ -159,17 +175,17 @@ export default function OperatorApp() {
                   type="date"
                   aria-label="Day"
                   value={date}
-                  min={meta.dates[0]}
-                  max={meta.dates[meta.dates.length - 1]}
+                  min={availableDates[0]}
+                  max={availableDates[availableDates.length - 1]}
                   onChange={(e) => {
-                    if (meta.dates.includes(e.target.value)) changeDate(e.target.value);
+                    if (availableDates.includes(e.target.value)) changeDate(e.target.value);
                   }}
                 />
               </label>
               <button
                 aria-label="Next day"
-                disabled={idx < 0 || idx >= meta.dates.length - 1}
-                onClick={() => changeDate(meta.dates[idx + 1])}
+                disabled={idx < 0 || idx >= availableDates.length - 1}
+                onClick={() => changeDate(availableDates[idx + 1])}
               >
                 ›
               </button>
@@ -218,7 +234,8 @@ export default function OperatorApp() {
         </nav>
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
-          {!error && (!day || !date || !meta) && <div className="ops-loading">Loading…</div>}
+          {!error && (!date || !meta || (meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
+          {!error && date && meta && !meta.dates.includes(date) && <UploadedDay date={date} imports={dailyImports} navigate={navigate} />}
           {!error && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
@@ -235,7 +252,7 @@ export default function OperatorApp() {
             <Sites day={day} navigate={navigate} openDrive={openDrive} />
           )}
           {!error && day && date && meta && route.page === "history" && (
-            <History selected={date} navigate={navigate} meta={meta} />
+            <History selected={date} navigate={navigate} meta={meta} uploads={dailyImports} />
           )}
           {!error && date && route.page === "drive" && route.drive && (
             <DrivePage id={route.drive} date={date} navigate={navigate} decisions={decisions} decide={decide} />
@@ -799,7 +816,7 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
   );
 }
 
-function History({ selected, navigate, meta }: { selected: string; navigate: Nav; meta: Meta }) {
+function History({ selected, navigate, meta, uploads }: { selected: string; navigate: Nav; meta: Meta; uploads: (Partial<ImportResult> & { scoring_status?: string })[] }) {
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [qs, setQs] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -1081,6 +1098,7 @@ function Intake({ navigate }: { navigate: Nav }) {
       const full = r.accepted ? await intakeApi.get(r.id) : r;
       setRes(full);
       refreshList();
+      window.dispatchEvent(new Event("daily-upload-updated"));
       if (full.accepted && full.scoring?.status === "ready") {
         setBusy("Scoring…");
         await intakeApi.score(full.id);
