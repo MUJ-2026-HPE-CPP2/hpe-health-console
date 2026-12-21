@@ -28,7 +28,7 @@ import polars as pl
 import yaml
 
 from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
-from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
+from src.dashboards.web_api.daily_history import HistoryConflict, available_dates, persist_daily_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -187,8 +187,9 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     )
     need = min_history_days()
     prior = [day - dt.timedelta(days=k) for k in range(need, 0, -1)]
-    prior_on_disk = [d for d in prior if (RAW_DIR / f"{d.isoformat()}.csv").exists()]
-    scoring = scoring_plan(day, same_as_recorded, len(prior_on_disk), need)
+    stored_dates = set(available_dates())
+    prior_on_disk = [d for d in prior if (RAW_DIR / f"{d.isoformat()}.csv").exists() or d in stored_dates]
+    scoring = scoring_plan(day, len(prior_on_disk), need)
     return {
         "filename": filename,
         "accepted": True,
@@ -220,25 +221,27 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     }
 
 
-def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[str, Any]:
+def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
     if prior < need:
         return {
             "status": "not_scored",
-            "reason": f"Scoring needs the prior {need} days of daily history; "
-            f"{prior} of {need} are on disk.",
+            "reason": f"Scoring needs the 30 preceding calendar days; {prior} of {need} are available.",
         }
-    gold = Path("data/gold/features/part.parquet")
+    features = yaml.safe_load(Path("configs/features.yaml").read_text())
+    reference = Path("data/gold/feature_reference") / f"v{features['version']}"
     model = Path("frozen_runs/stack_chrono_h30_seed0")
-    if not recorded:
+    required = [
+        reference / "manifest.json",
+        reference / "expected_by_model.parquet",
+        reference / "model_family_zscore_stats.parquet",
+    ]
+    if not model.is_dir() or any(not path.is_file() for path in required):
         return {
             "status": "not_scored",
-            "reason": "The file is not a recorded Backblaze day already prepared on disk, "
-            f"so it is not scored here. Scoring needs the prior {need} days and the feature build.",
-        }
-    if not gold.exists() or not model.exists():
-        return {
-            "status": "not_scored",
-            "reason": "The prepared feature history or the frozen model is not on disk.",
+            "reason": (
+                "The frozen model or training-cutoff feature references are missing. "
+                "Build features in the ML repository and make the exported references available."
+            ),
         }
     return {"status": "ready", "reason": None}
 
@@ -277,22 +280,10 @@ def _score_job(iid: str, svc: Any) -> None:
 
 
 def _score_with_history(day: dt.date, folder: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Score the day with the frozen scorer from the prepared gold features on disk. Those
-    features are built by the existing pipeline from each drive's prior daily history."""
-    from src.agent.fleet import score_snapshot
-    from src.models.stacking import load_stacked_two_stage
+    """Build the uploaded date's features from its prior 30 days and score the frozen model."""
+    from src.dashboards.web_api.daily_scoring import score_daily_upload
 
-    gold = (
-        pl.scan_parquet("data/gold/features/part.parquet").filter(pl.col("date") == day).collect()
-    )
-    model = load_stacked_two_stage(Path("frozen_runs/stack_chrono_h30_seed0"))
-    scored = score_snapshot(gold, model).select("drive_id", "date", "p_fail")
-    info: dict[str, Any] = {
-        "scorer": "frozen_runs/stack_chrono_h30_seed0",
-        "features": "prepared gold features on disk (built from prior daily history)",
-        "feature_rows": gold.height,
-    }
-    return scored, info
+    return score_daily_upload(folder.name)
 
 
 def _summarize(
