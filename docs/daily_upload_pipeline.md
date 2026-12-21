@@ -56,7 +56,7 @@ The existing MAPE-K graph and guardrail engine are used for above-Watch candidat
 - `migrate` → Move data
 - `drain` → Retire drive
 
-Move data and Retire drive are paused for operator approval. Approval resumes the checkpointed graph. A hard guardrail violation is not approvable. The simulated executor only writes an audit result; it never calls hardware, storage, filesystem, RAID, or datacenter control APIs.
+Move data and Retire drive are paused for operator approval. Approval resumes the checkpointed graph. Agent memory is checkpointed per drive across upload dates, and a new action for that drive is held while an earlier approval is pending. A hard guardrail violation is not approvable and is never executed. The simulated executor only writes an audit result; it never calls hardware, storage, filesystem, RAID, or datacenter control APIs.
 
 ## Tests
 
