@@ -16,7 +16,6 @@ import polars as pl
 import yaml
 
 from src.dashboards.web_api.daily_history import DEFAULT_HISTORY_ROOT
-from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
 from src.features.confidence import add_feature_confidence
 from src.features.cross_vendor import (
     add_attribute_ratios,
@@ -33,6 +32,7 @@ from src.features.velocity import (
     add_temperature_spike,
 )
 from src.features.windows import add_rolling_aggregates
+from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
 from src.models.features import feature_matrix
 from src.models.stacking import load_stacked_two_stage
 from src.models.training import predict_proba_positive
@@ -75,13 +75,20 @@ def _read_raw_day(path: Path, day: dt.date) -> pl.DataFrame:
     columns.append("failure")
     if "capacity_bytes" not in columns:
         columns.insert(3, "capacity_bytes")
-    return raw.select(columns).rename({"serial_number": "drive_id", "model": "drive_model"}).with_columns(
-        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
-        pl.col("date").cast(pl.Date),
-    ).filter(pl.col("date") == day)
+    return (
+        raw.select(columns)
+        .rename({"serial_number": "drive_id", "model": "drive_model"})
+        .with_columns(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
+            pl.col("date").cast(pl.Date),
+        )
+        .filter(pl.col("date") == day)
+    )
 
 
-def _history_frame(day: dt.date, drive_ids: list[str], *, history_root: Path) -> tuple[pl.DataFrame, list[str]]:
+def _history_frame(
+    day: dt.date, drive_ids: list[str], *, history_root: Path
+) -> tuple[pl.DataFrame, list[str]]:
     raw_root = Path(_load_yaml("configs/data.yaml")["sources"]["backblaze"]["raw_glob"]).parent
     frames: list[pl.DataFrame] = []
     prior_dates: list[str] = []
@@ -127,7 +134,9 @@ def _history_frame(day: dt.date, drive_ids: list[str], *, history_root: Path) ->
     return frame, prior_dates
 
 
-def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
+def _build_gold(
+    history: pl.DataFrame, day: dt.date, reference_dir: Path
+) -> tuple[pl.DataFrame, dict[str, Any]]:
     manifest_path = reference_dir / "manifest.json"
     expected_path = reference_dir / "expected_by_model.parquet"
     zscore_path = reference_dir / "model_family_zscore_stats.parquet"
@@ -173,14 +182,20 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
         *feature_config.get("secondary_smart_attributes", []),
     ]
     wide = pivot_badness_wide(canonical, drive_day=drive_day, attribute_names=attributes)
-    attrs, windows, spikes, secondary, secondary_windows = _feature_plan(wide.columns, feature_config)
+    attrs, windows, spikes, secondary, secondary_windows = _feature_plan(
+        wide.columns, feature_config
+    )
 
     expected = pl.read_parquet(expected_path)
     gold = add_rolling_aggregates(wide, attrs, windows_days=windows)
     gold = add_deltas(gold, attrs, windows_days=windows)
-    gold = add_acceleration(gold, attrs, short_window_days=windows[0], long_window_days=windows[-1])
+    gold = add_acceleration(
+        gold, attrs, short_window_days=windows[0], long_window_days=windows[-1]
+    )
     velocity_windows = tuple(sorted({3, *windows}))
-    gold = add_defect_velocity(gold, windows_days=velocity_windows, acceleration_short_days=windows[0])
+    gold = add_defect_velocity(
+        gold, windows_days=velocity_windows, acceleration_short_days=windows[0]
+    )
     gold = add_days_since_last_increase(gold, attrs)
     gold = add_secondary_deltas(gold, secondary, windows_days=secondary_windows)
     gold = add_temperature_spike(gold)
@@ -194,7 +209,9 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
         gold,
         attrs,
         recency_tau_hours=float(feature_config["feature_confidence"]["recency_tau_hours"]),
-        expected_cadence_days=int(feature_config["feature_confidence"].get("expected_cadence_days", 1)),
+        expected_cadence_days=int(
+            feature_config["feature_confidence"].get("expected_cadence_days", 1)
+        ),
         expected_by_model=expected,
     )
 
@@ -217,12 +234,16 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
             )
         if metadata.height:
             gold = gold.join(
-                metadata.select("drive_id", "first_seen_date", "last_seen_date", "total_observed_days"),
+                metadata.select(
+                    "drive_id", "first_seen_date", "last_seen_date", "total_observed_days"
+                ),
                 on="drive_id",
                 how="left",
             )
             age_from_silver = (pl.col("date") - pl.col("first_seen_date")).dt.total_days()
-            age_from_window = (pl.col("date") - pl.col("date").min().over("drive_id")).dt.total_days()
+            age_from_window = (
+                pl.col("date") - pl.col("date").min().over("drive_id")
+            ).dt.total_days()
             observed_from_silver = (
                 pl.when(pl.col("last_seen_date") < pl.col("date"))
                 .then(pl.col("total_observed_days") + 1)
@@ -244,7 +265,9 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
                 .then(pl.lit("MATURE"))
                 .otherwise(pl.lit("WARMUP"))
                 .alias("feature_maturity")
-            ).drop(["first_seen_date", "last_seen_date", "total_observed_days", "_observed_days_as_of"])
+            ).drop(
+                ["first_seen_date", "last_seen_date", "total_observed_days", "_observed_days_as_of"]
+            )
     else:
         min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
         gold = gold.with_columns(
@@ -302,9 +325,14 @@ def score_daily_upload(
         "drive_id", "date", "feature_confidence", "feature_maturity", "stale_telemetry_flag",
         *([c for c in ("drive_model", "model_family", "datacenter") if c in gold.columns]),
     ).with_columns(pl.Series("p_fail", scores).cast(pl.Float64))
-    threshold_meta = json.loads((model_dir / "agent_thresholds_stack_chrono_h30_seed0.json").read_text())
+    threshold_path = model_dir / "agent_thresholds_stack_chrono_h30_seed0.json"
+    threshold_meta = json.loads(threshold_path.read_text())
     model_config = _load_yaml("configs/model.yaml")
-    threshold_key = "action_tiers_cost" if model_config.get("threshold", {}).get("tier_rule") == "cost" else "action_tiers"
+    threshold_key = (
+        "action_tiers_cost"
+        if model_config.get("threshold", {}).get("tier_rule") == "cost"
+        else "action_tiers"
+    )
     info.update(
         {
             "watch_line": float(threshold_meta[threshold_key]["warn"]),
