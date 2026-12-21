@@ -136,3 +136,11 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
 
     (reference / "drive_metadata.parquet").unlink()
     assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "not_scored"
+
+    (reference / "drive_metadata.parquet").write_bytes(b"fixture")
+    (model / "agent_thresholds_stack_chrono_h30_seed0.json").unlink()
+    assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "not_scored"
+
+    (model / "agent_thresholds_stack_chrono_h30_seed0.json").write_text("{}")
+    (config / "model.yaml").write_text("threshold:\\n  tier_rule: default\\n")
+    assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "not_scored"
