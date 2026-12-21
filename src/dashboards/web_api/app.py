@@ -62,6 +62,16 @@ def create_app(
             **{d: "q3_replay" for d in replay_dates},
             **{d: "daily_upload" for d in upload_dates},
         }
+        daily_sites = set()
+        for upload_day in upload_dates:
+            item = daily_upload_for_date(upload_day)
+            if item:
+                daily_sites.update(
+                    str(site.get("site"))
+                    for site in (item.get("site_breakdown") or item.get("sites") or [])
+                    if site.get("site")
+                )
+        payload["sites"] = sorted(set(payload.get("sites", [])) | daily_sites)
         if upload_dates:
             payload["default_date"] = upload_dates[-1]
         return payload
