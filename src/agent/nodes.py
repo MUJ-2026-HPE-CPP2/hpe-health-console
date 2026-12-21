@@ -203,7 +203,11 @@ def make_plan_node(
         }
         guardrail_result = deps.guardrail_evaluator(proposal)
 
-        requires_review = (
+        hard_block = any(
+            violation.get("severity") == "hard"
+            for violation in guardrail_result.get("violations", [])
+        )
+        requires_review = not hard_block and (
             (not guardrail_result["passed"])
             or tier == ActionTier.HUMAN_REVIEW
             or tier.value in resolved_human_review_tiers
@@ -280,8 +284,13 @@ def weaker_tier(proposed: str, fallback: str) -> str:
 def make_execute_node(deps: AgentDependencies):
     def execute(state: AgentState) -> dict[str, Any]:
         rejected_by_human = state.get("human_decision") == "rejected"
+        hard_block = any(
+            violation.get("severity") == "hard"
+            for violation in state.get("guardrail_result", {}).get("violations", [])
+        )
         if (
-            state.get("human_review_required")
+            hard_block
+            or state.get("human_review_required")
             or rejected_by_human
             or not state.get("proposed_action")
         ):
