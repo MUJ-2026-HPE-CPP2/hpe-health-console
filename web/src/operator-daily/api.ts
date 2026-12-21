@@ -1,3 +1,29 @@
+export type DailyAction = {
+  action_id: string;
+  upload_id: string;
+  date: string;
+  drive_id: string;
+  site?: string | null;
+  risk: number;
+  feature_confidence: number;
+  feature_maturity: string;
+  action_tier: string;
+  action: string;
+  status: string;
+  approval_required: boolean;
+  guardrails?: { passed?: boolean; violations?: { rule_id: string; severity: string; message: string }[] };
+  rationale?: string;
+  simulated: boolean;
+};
+export type DailyActionsPayload = {
+  upload_id?: string;
+  date?: string | null;
+  model_version?: string;
+  feature_version?: number;
+  simulation_only?: boolean;
+  actions: DailyAction[];
+};
+
 export type Kpis = {
   drive_logs: number;
   healthy: number;
@@ -172,6 +198,7 @@ export type ImportResult = {
     scorer?: string;
     recorded_check?: { recorded_drives: number; matched_drives: number; max_abs_difference: number | null; same: boolean };
     recorded_day?: { index: number; actions: number; watch: number; protective: number; pending_approval: number; queued_tomorrow: number };
+    agent?: { status: string; actions?: number; pending_approval?: number; blocked?: number; reason?: string };
   };
 };
 
@@ -194,4 +221,19 @@ export const intakeApi = {
     get<{ total: number; rows: Record<string, string | number | null>[]; scored: boolean }>(
       `/api/intake/${id}/logs?page=${page}&size=${size}`,
     ),
+  actions: (id: string) => get<DailyActionsPayload>(`/api/intake/${id}/actions`),
+  decideAction: async (id: string, actionId: string, approve: boolean) => {
+    const r = await fetch(`/api/intake/${id}/actions/${encodeURIComponent(actionId)}/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        approve,
+        operator_id: "operator-console",
+        reason_code: approve ? "operator_approved" : "operator_declined",
+        comment: approve ? "Approved in daily-upload console" : "Declined in daily-upload console",
+      }),
+    });
+    if (!r.ok) throw new Error(`approval update failed (${r.status})`);
+    return (await r.json()) as DailyAction;
+  },
 };
