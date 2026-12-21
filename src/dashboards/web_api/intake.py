@@ -27,8 +27,12 @@ from typing import Any, BinaryIO
 import polars as pl
 import yaml
 
+from src.dashboards.web_api.daily_history import (
+    HistoryConflict,
+    available_dates,
+    persist_daily_history,
+)
 from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
-from src.dashboards.web_api.daily_history import HistoryConflict, available_dates, persist_daily_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -188,7 +192,11 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
     need = min_history_days()
     prior = [day - dt.timedelta(days=k) for k in range(need, 0, -1)]
     stored_dates = set(available_dates())
-    prior_on_disk = [d for d in prior if (RAW_DIR / f"{d.isoformat()}.csv").exists() or d in stored_dates]
+    prior_on_disk = [
+        d
+        for d in prior
+        if (RAW_DIR / f"{d.isoformat()}.csv").exists() or d in stored_dates
+    ]
     scoring = scoring_plan(day, len(prior_on_disk), need)
     return {
         "filename": filename,
@@ -225,7 +233,10 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
     if prior < need:
         return {
             "status": "not_scored",
-            "reason": f"Scoring needs the 30 preceding calendar days; {prior} of {need} are available.",
+            "reason": (
+                f"Scoring needs the 30 preceding calendar days; "
+                f"{prior} of {need} are available."
+            ),
         }
     features = yaml.safe_load(Path("configs/features.yaml").read_text())
     reference = Path("data/gold/feature_reference") / f"v{features['version']}"
