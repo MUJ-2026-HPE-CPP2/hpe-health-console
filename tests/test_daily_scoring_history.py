@@ -180,6 +180,7 @@ def test_uploaded_drive_logs_include_frozen_score_context(tmp_path: Path, monkey
 
 
 def test_daily_gold_builder_builds_model_schema_from_31_day_history(tmp_path: Path) -> None:
+    import hashlib
     import json
 
     import yaml
@@ -254,6 +255,15 @@ def test_daily_gold_builder_builds_model_schema_from_31_day_history(tmp_path: Pa
         json.dumps(
             {
                 "feature_version": config["version"],
+                "features_config_sha256": hashlib.sha256(
+                    Path("configs/features.yaml").read_bytes()
+                ).hexdigest(),
+                "data_config_sha256": hashlib.sha256(
+                    Path("configs/data.yaml").read_bytes()
+                ).hexdigest(),
+                "model_config_sha256": hashlib.sha256(
+                    Path("configs/model.yaml").read_bytes()
+                ).hexdigest(),
                 "feature_stats_cutoff_exclusive": None,
                 "canonical_attribute_names": list(STANDARD_SMART_ID_TO_CANONICAL.values()),
                 "model_feature_columns": [
