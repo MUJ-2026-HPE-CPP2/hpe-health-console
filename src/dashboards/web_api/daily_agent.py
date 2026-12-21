@@ -144,6 +144,7 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
         for row in candidates.to_dicts():
             candidate = {
                 "drive_id": str(row["drive_id"]),
+                "site": row.get("site"),
                 "p_fail": float(row["p_fail"]),
                 "feature_confidence": float(row.get("feature_confidence") or 0.0),
                 "feature_maturity": str(row.get("feature_maturity") or "WARMUP"),
