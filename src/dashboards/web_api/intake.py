@@ -339,24 +339,22 @@ def score_import(iid: str, svc: Any) -> dict[str, Any]:
         original_result_path = original_folder / "result.json"
         if original_result_path.is_file():
             original = json.loads(original_result_path.read_text())
-            if (original.get("scoring") or {}).get("status") == "done":
-                for name in ("scores.parquet",):
-                    source = original_folder / name
-                    if source.is_file():
-                        (folder / name).write_bytes(source.read_bytes())
-                res["scoring"] = {
-                    **original["scoring"],
-                    "duplicate_of": original_id,
-                }
-                (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
-                return res
-        res["scoring"] = {
-            "status": "not_scored",
-            "reason": (
-                f"Identical upload already belongs to import {original_id}; "
-                "waiting for its result."
-            ),
-        }
+            if (original.get("scoring") or {}).get("status") != "done":
+                original = score_import(str(original_id), svc)
+            original_scoring = original.get("scoring") or {}
+            if original_scoring.get("status") == "done":
+                source = original_folder / "scores.parquet"
+                if source.is_file():
+                    (folder / "scores.parquet").write_bytes(source.read_bytes())
+            res["scoring"] = {
+                **original_scoring,
+                "duplicate_of": original_id,
+            }
+        else:
+            res["scoring"] = {
+                "status": "not_scored",
+                "reason": f"Original upload {original_id} is unavailable.",
+            }
         (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
         return res
 
