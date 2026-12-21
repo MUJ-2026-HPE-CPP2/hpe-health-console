@@ -275,3 +275,57 @@ def test_daily_gold_builder_builds_model_schema_from_31_day_history(tmp_path: Pa
     assert gold["feature_confidence"][0] > 0
     assert "reallocated_sector_count_30d_mean" in gold.columns
     assert info["feature_columns"] == 5
+
+
+def test_duplicate_upload_reflects_original_scoring_and_site_summary(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import json
+
+    from src.dashboards.web_api import intake
+
+    original = tmp_path / "upload-original"
+    duplicate = tmp_path / "upload-duplicate"
+    original.mkdir()
+    duplicate.mkdir()
+    (original / "result.json").write_text(
+        json.dumps(
+            {
+                "id": "upload-original",
+                "accepted": True,
+                "date": "2026-12-21",
+                "scoring": {"status": "done", "watch_line": 0.3},
+            }
+        )
+    )
+    (duplicate / "result.json").write_text(
+        json.dumps(
+            {
+                "id": "upload-duplicate",
+                "accepted": True,
+                "date": "2026-12-21",
+                "drive_history": {
+                    "status": "duplicate",
+                    "original_upload_id": "upload-original",
+                },
+                "scoring": {"status": "not_scored"},
+            }
+        )
+    )
+    pl.DataFrame(
+        {"drive_id": ["D1"], "datacenter": ["site-a"], "smart_5_raw": [2.0]}
+    ).write_parquet(duplicate / "logs.parquet")
+    pl.DataFrame({"drive_id": ["D1"], "p_fail": [0.8]}).write_parquet(
+        original / "scores.parquet"
+    )
+    monkeypatch.setattr(intake, "INTAKE_ROOT", tmp_path)
+
+    result = intake.get("upload-duplicate")
+
+    assert result is not None
+    assert result["scoring"]["status"] == "done"
+    assert result["site_breakdown"][0]["scored"] == 1
+    assert result["site_breakdown"][0]["at_risk"] == 1
+    assert (duplicate / "scores.parquet").is_file()
+    listed = intake.list_imports()
+    assert listed[0]["scoring_status"] == "done"
