@@ -1,6 +1,6 @@
 # Isolated daily-upload frontend
 
-This is a separate copy of the operator console. It does not replace or edit the original files under `web/src/operator/`.
+This is a separate copy of the operator console. It does not replace or edit the original files under `web/src/operator/`, the original app entrypoint, or the normal Vite build config.
 
 ## Run locally
 
@@ -8,18 +8,16 @@ From `web/`:
 
 ```bash
 npm install
-npm run dev
+npx vite --config vite.daily.config.ts
 ```
 
-Open `http://localhost:5173/daily.html` for the copied daily-upload console. The normal `/ ` entry remains the original workflow app, and `/operations` remains the original operator console.
+Open `http://localhost:5173/daily.html` for the copied daily-upload console. The normal `npm run dev` and `npm run build` commands remain unchanged.
 
-To build both frontends:
+To build the copied console into the existing `dist/` folder without clearing the original build:
 
 ```bash
-npm run build
+npx vite build --config vite.daily.config.ts
 ```
-
-The build emits both `dist/index.html` and `dist/daily.html`.
 
 ## What the copied console adds
 
