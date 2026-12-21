@@ -21,34 +21,47 @@ st.set_page_config(page_title="HPE | Drive Health", page_icon="🟩", layout="wi
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750&display=swap');
-html, body, [class*="css"] { font-family: Inter, Arial, sans-serif; }
-.stApp { background:#f4f6f5; color:#202522; }
-header[data-testid="stHeader"] { background:rgba(244,246,245,.92); }
-.block-container { padding-top:1.15rem; padding-bottom:2rem; max-width:1600px; }
-[data-testid="stSidebar"] { background:#fff; border-right:1px solid #dfe5e2; }
-[data-testid="stSidebar"] .block-container { padding-top:1.2rem; }
-.brand { display:flex; align-items:center; gap:12px; font-size:20px; font-weight:750; padding:5px 0 20px; }
-.brand-mark { font-size:25px; letter-spacing:-2px; font-weight:800; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;750&display=swap');
+:root { color-scheme: light !important; }
+html, body, [class*="css"], [data-testid="stAppViewContainer"] { font-family:Inter,Arial,sans-serif !important; color:#202522 !important; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background:#f3f6f4 !important; color:#202522 !important; }
+[data-testid="stHeader"] { background:#f3f6f4 !important; }
+.block-container { padding-top:1.25rem !important; padding-bottom:2rem !important; max-width:1580px !important; }
+[data-testid="stSidebar"] { background:#ffffff !important; border-right:1px solid #dce4df !important; }
+[data-testid="stSidebar"] * { color:#26332e !important; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#26332e !important; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color:#78847e !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label { color:#26332e !important; font-weight:550 !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background:#e5f5ef !important; border-radius:7px !important; }
+.brand { display:flex; align-items:center; gap:12px; font-size:20px; font-weight:750; padding:5px 0 20px; color:#202522 !important; }
+.brand-mark { font-size:25px; letter-spacing:-2px; font-weight:800; color:#202522 !important; }
 .brand-box { width:25px; height:15px; border:4px solid #00a982; display:inline-block; }
-.topline { display:flex; justify-content:space-between; align-items:center; padding:2px 0 16px; border-bottom:1px solid #e0e5e2; margin-bottom:20px; color:#68716d; font-size:13px; }
-h1 { font-size:28px !important; font-weight:700 !important; letter-spacing:-.8px; margin:0 0 16px !important; color:#1e2421; }
-h2 { font-size:18px !important; font-weight:650 !important; color:#202522; }
-h3 { font-size:15px !important; font-weight:650 !important; }
-.kpi { background:#fff; border:1px solid #dfe5e2; border-radius:9px; padding:13px 16px 12px; min-height:100px; }
-.kpi-label { color:#68716d; font-size:13px; font-weight:550; }
-.kpi-value { font-size:31px; line-height:1.3; font-weight:750; color:#202522; letter-spacing:-.8px; }
-.kpi-sub { color:#818a86; font-size:12px; }
-.panel { background:#fff; border:1px solid #dfe5e2; border-radius:9px; padding:16px 17px; margin-bottom:14px; }
-.panel-title { font-size:17px; font-weight:650; margin-bottom:12px; }
-.approval { background:#fffaf0; border:1px solid #ecdba7; border-radius:8px; padding:13px; margin:8px 0; }
-.pill { background:#eef4f2; color:#46615a; padding:4px 9px; border-radius:16px; font-size:12px; font-weight:600; display:inline-block; margin-right:5px; }
-.green { color:#008b6b; font-weight:650; }
-.muted { color:#78817d; font-size:13px; }
-div.stButton > button { border-radius:7px; font-weight:600; border-color:#d8dfdc; }
-div.stButton > button[kind="primary"] { background:#00a982; border-color:#00a982; color:white; }
-div[data-testid="stDataFrame"] { border:0; }
-hr { border-color:#e5e9e7; }
+.topline { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:3px 0 15px; border-bottom:1px solid #dfe6e2; margin-bottom:20px; color:#66736d !important; font-size:13px; }
+.topline * { color:inherit; }
+h1 { font-size:28px !important; font-weight:700 !important; letter-spacing:-.7px; margin:0 0 16px !important; color:#202522 !important; }
+h2 { font-size:19px !important; font-weight:700 !important; color:#202522 !important; }
+h3 { font-size:16px !important; font-weight:650 !important; color:#202522 !important; }
+p, label, span, li, [data-testid="stMetricLabel"], [data-testid="stMetricValue"] { color:inherit; }
+.kpi { background:#ffffff; border:1px solid #dce4df; border-radius:10px; padding:14px 16px 12px; min-height:104px; box-shadow:0 1px 2px rgba(20,40,30,.035); }
+.kpi-label { color:#65726c !important; font-size:13px; font-weight:600; }
+.kpi-value { font-size:30px; line-height:1.35; font-weight:750; color:#202522 !important; letter-spacing:-.7px; }
+.kpi-sub { color:#78847e !important; font-size:12px; }
+.panel-title { font-size:17px; font-weight:700; margin-bottom:12px; color:#202522 !important; }
+.approval { background:#fffaf0; color:#2b2a24 !important; border:1px solid #ead9a7; border-radius:8px; padding:14px; margin:8px 0; }
+.approval * { color:#2b2a24 !important; }
+.pill { background:#edf5f1; color:#315f50 !important; padding:5px 10px; border-radius:16px; font-size:12px; font-weight:650; display:inline-block; margin-right:5px; }
+.green { color:#008b6b !important; font-weight:650; }
+.muted { color:#68756f !important; font-size:13px; }
+div.stButton > button { border-radius:7px !important; font-weight:650 !important; border:1px solid #d4ded8 !important; color:#26332e !important; background:#ffffff !important; }
+div.stButton > button[kind="primary"] { background:#009f7b !important; border-color:#009f7b !important; color:#ffffff !important; }
+[data-testid="stDataFrame"], [data-testid="stDataEditor"] { border:1px solid #e0e6e2 !important; border-radius:8px !important; overflow:hidden !important; }
+[data-testid="stDataFrame"] * { color:#202522 !important; }
+[data-testid="stVerticalBlockBorderWrapper"] { border:1px solid #dce4df !important; border-radius:10px !important; background:#ffffff !important; }
+[data-testid="stVerticalBlockBorderWrapper"] > div { background:#ffffff !important; }
+[data-testid="stProgress"] > div > div { background:#00a982 !important; }
+[data-baseweb="select"] > div, [data-baseweb="input"] > div { background:#ffffff !important; border-color:#d5dfd9 !important; }
+[data-baseweb="select"] *, input, textarea { color:#202522 !important; }
+hr { border-color:#e3e9e5 !important; }
 </style>
 """, unsafe_allow_html=True)
 
