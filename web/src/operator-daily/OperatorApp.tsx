@@ -238,7 +238,7 @@ export default function OperatorApp() {
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
           {!error && (!date || !meta || (!showUploadedDate && meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
-          {!error && showUploadedDate && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} driveId={route.drive} />}
+          {!error && showUploadedDate && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} driveId={route.drive} replayDates={meta?.dates ?? []} />}
           {!error && !showUploadedDate && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
@@ -1450,12 +1450,13 @@ function Intake({ navigate }: { navigate: Nav }) {
 }
 
 
-function UploadedDay({ date, imports, navigate, page, driveId }: {
+function UploadedDay({ date, imports, navigate, page, driveId, replayDates }: {
   date: string;
   imports: (Partial<ImportResult> & { scoring_status?: string })[];
   navigate: Nav;
   page: string;
   driveId: string | null;
+  replayDates: string[];
 }) {
   const [record, setRecord] = useState<ImportResult | null>(null);
   const [actions, setActions] = useState<DailyAction[]>([]);
@@ -1538,7 +1539,7 @@ function UploadedDay({ date, imports, navigate, page, driveId }: {
       <div className="ops-title-row">
         <h1>{page === "approvals" ? "Approvals" : page === "actions" ? "Actions" : page === "sites" ? "Sites" : page === "logs" ? "Drive logs" : page === "history" ? "History" : "Daily upload"} · {longDate(date)}</h1>
         <span className="ops-day-label">Uploaded drive-log date · simulation only</span>
-        {meta?.dates.includes(date) && <button className="ops-linkbtn" onClick={() => navigate("/operations", date, { view: "replay" })}>Open recorded Q3 replay</button>}
+        {replayDates.includes(date) && <button className="ops-linkbtn" onClick={() => navigate("/operations", date, { view: "replay" })}>Open recorded Q3 replay</button>}
       </div>
       {!record && <div className="ops-loading">Loading uploaded file…</div>}
       {record && <>
