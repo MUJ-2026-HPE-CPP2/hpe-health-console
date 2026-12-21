@@ -11,6 +11,8 @@ export type DailyAction = {
   action: string;
   status: string;
   approval_required: boolean;
+  previous_action_date?: string;
+  previous_upload_id?: string;
   guardrails?: { passed?: boolean; violations?: { rule_id: string; severity: string; message: string }[] };
   rationale?: string;
   simulated: boolean;
