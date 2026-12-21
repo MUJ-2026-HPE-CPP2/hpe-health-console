@@ -39,20 +39,39 @@ def create_app(
     app.state.service = svc
     ops = OperatorService(svc)
 
+    def daily_upload_for_date(value: str) -> dict[str, Any] | None:
+        from src.dashboards.web_api.daily_operator import imports_by_date
+        return imports_by_date().get(value)
+
     def ops_day(i: str) -> int:
         try:
             return ops.day_index(i)
         except (ValueError, IndexError) as e:
             raise HTTPException(404, str(e)) from e
 
-    # --- operator console (read-only, recorded replay) ---------------------------------
+    # --- unified operator console: immutable Q3 replay + daily CSV uploads ---------------
 
     @app.get("/api/operator/meta")
     def operator_meta() -> dict[str, Any]:
-        return ops.meta()
+        from src.dashboards.web_api.daily_operator import available_upload_dates
+        payload = ops.meta()
+        replay_dates = list(payload.get("dates", []))
+        upload_dates = available_upload_dates()
+        payload["dates"] = sorted(set(replay_dates) | set(upload_dates))
+        payload["date_sources"] = {
+            **{d: "q3_replay" for d in replay_dates},
+            **{d: "daily_upload" for d in upload_dates},
+        }
+        if upload_dates:
+            payload["default_date"] = upload_dates[-1]
+        return payload
 
     @app.get("/api/operator/day/{i}")
     def operator_day(i: str) -> dict[str, Any]:
+        uploaded = daily_upload_for_date(i)
+        if uploaded:
+            from src.dashboards.web_api.daily_operator import day_payload
+            return day_payload(i, str(uploaded["id"]))
         return ops.day(ops_day(i))
 
     @app.get("/api/operator/logs/{i}")
@@ -65,11 +84,21 @@ def create_app(
         page: int = Query(1, ge=1),
         size: int = Query(50, ge=1, le=200),
     ) -> dict[str, Any]:
+        uploaded = daily_upload_for_date(i)
+        if uploaded:
+            from src.dashboards.web_api.daily_operator import logs_payload
+            return logs_payload(i, str(uploaded["id"]), q=q, site=site, risk=risk, sort=sort, page=page, size=size)
         return ops.logs(ops_day(i), q=q, site=site, risk=risk, sort=sort, page=page, size=size)
 
     @app.get("/api/operator/history")
     def operator_history() -> dict[str, Any]:
-        return ops.history()
+        from src.dashboards.web_api.daily_operator import history_rows
+        payload = ops.history()
+        payload["days"] = sorted(
+            list(payload.get("days", [])) + history_rows(),
+            key=lambda row: str(row.get("date", "")),
+        )
+        return payload
 
     @app.get("/api/operator/fleet-layout")
     def operator_fleet_layout() -> dict[str, Any]:
@@ -81,7 +110,11 @@ def create_app(
 
     @app.get("/api/operator/drive/{drive_id}")
     def operator_drive(drive_id: str, day_: str = Query("0", alias="day")) -> dict[str, Any]:
+        uploaded = daily_upload_for_date(day_)
         try:
+            if uploaded:
+                from src.dashboards.web_api.daily_operator import drive_payload
+                return drive_payload(day_, str(uploaded["id"]), drive_id)
             return ops.drive(drive_id, ops_day(day_))
         except KeyError as e:
             raise HTTPException(404, f"no drive {drive_id}") from e
