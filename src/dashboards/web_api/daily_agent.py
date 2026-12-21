@@ -248,7 +248,9 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                 else:
                     status = "not_executed"
                 tier = str(proposal.get("proposed_action", "monitor"))
-                if state.get("execution_result") and tier == ActionTier.DRAIN.value:
+                execution = state.get("execution_result")
+                executed_tier = str(execution.get("proposed_action", tier)) if execution else tier
+                if execution and executed_tier == ActionTier.DRAIN.value:
                     build_operational_state().complete_drain(str(proposal.get("action_id")))
                 records.append(
                     {
@@ -260,8 +262,9 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                         "risk": candidate["p_fail"],
                         "feature_confidence": candidate["feature_confidence"],
                         "feature_maturity": candidate["feature_maturity"],
-                        "action_tier": tier,
-                        "action": ACTION_LABELS.get(tier, "Watch"),
+                        "proposed_tier": tier,
+                        "action_tier": executed_tier,
+                        "action": ACTION_LABELS.get(executed_tier, "Watch"),
                         "status": status,
                         "approval_required": status == "pending_approval",
                         "guardrails": guardrails,
@@ -274,7 +277,7 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                         "thread_id": thread_id,
                         "candidate": candidate,
                         "run_id": state.get("run_id"),
-                        "execution": state.get("execution_result"),
+                        "execution": execution,
                         "validation": state.get("validation_result"),
                     }
                 )
@@ -357,10 +360,49 @@ def decide_action(
             },
         ) as app:
             config = {"configurable": {"thread_id": action["thread_id"]}}
+            effective_approval = approve
+            fresh_guardrails = action.get("guardrails", {})
+            if approve:
+                # Release the reservation made when the proposal was created,
+                # then re-check live guardrail counters before resuming.
+                build_operational_state().release(action_id)
+                candidate = action["candidate"]
+                proposal = {
+                    "action_id": action_id,
+                    "drive_id": candidate["drive_id"],
+                    "site": candidate.get("site"),
+                    "proposed_action": action["action_tier"],
+                    "p_fail": candidate["p_fail"],
+                    "feature_confidence": candidate["feature_confidence"],
+                    "feature_maturity": candidate["feature_maturity"],
+                    "stale_telemetry": candidate["stale_telemetry"],
+                    "is_last_healthy_node_in_domain": candidate.get(
+                        "is_last_healthy_node_in_domain", False
+                    ),
+                    "quorum_ok_after_action": candidate.get("quorum_ok_after_action", True),
+                    "high_io_period": candidate.get("high_io_period", False),
+                    "maintenance_window_active": candidate.get(
+                        "maintenance_window_active", False
+                    ),
+                    "control_arm": False,
+                    "withheld_action": None,
+                    "knowledge_context": None,
+                    "as_of": candidate.get("as_of"),
+                }
+                fresh_guardrails = deps.guardrail_evaluator(proposal)
+                app.update_state(config, {"guardrail_result": fresh_guardrails})
+                hard_block = any(
+                    violation.get("severity") == "hard"
+                    for violation in fresh_guardrails.get("violations", [])
+                )
+                if hard_block:
+                    effective_approval = False
+                    reason_code = "hard_guardrail_recheck"
+                    comment = "Approval request blocked by a hard guardrail re-check."
             app.invoke(
                 Command(
                     resume={
-                        "approved": approve,
+                        "approved": effective_approval,
                         "operator_id": operator_id,
                         "reason_code": reason_code,
                         "comment": comment,
@@ -369,22 +411,35 @@ def decide_action(
                 config=config,
             )
             state = app.get_state(config).values
-        action["status"] = "simulated" if approve and state.get("execution_result") else "rejected"
+        execution = state.get("execution_result")
+        action["status"] = (
+            "blocked"
+            if approve and not effective_approval
+            else "simulated"
+            if approve and execution
+            else "rejected"
+        )
         action["approval_required"] = False
+        action["guardrails"] = fresh_guardrails
         action["decision"] = {
-            "approved": approve,
+            "approved": effective_approval,
+            "requested_approval": approve,
             "operator_id": operator_id,
             "reason_code": reason_code,
             "comment": comment,
         }
-        action["execution"] = state.get("execution_result")
+        action["execution"] = execution
         action["validation"] = state.get("validation_result")
-        if state.get("execution_result") and action.get("action_tier") == ActionTier.DRAIN.value:
-            build_operational_state().complete_drain(action_id)
+        if execution:
+            executed_tier = str(execution.get("proposed_action", action["action_tier"]))
+            action["action_tier"] = executed_tier
+            action["action"] = ACTION_LABELS.get(executed_tier, action["action"])
+            if executed_tier == ActionTier.DRAIN.value:
+                build_operational_state().complete_drain(action_id)
     finally:
         ledger.close()
 
-    if not approve:
+    if not approve or action["status"] == "blocked":
         build_operational_state().release(action_id)
     _write_records(path, payload)
     return action
