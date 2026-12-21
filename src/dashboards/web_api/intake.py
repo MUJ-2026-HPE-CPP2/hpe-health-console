@@ -272,6 +272,15 @@ def _score_job(iid: str, svc: Any) -> None:
         summary = _summarize(scored, info, day, res, svc)
         summary["elapsed_s"] = round(time.time() - started, 1)
         scored.write_parquet(folder / "scores.parquet", compression="zstd")
+        try:
+            from src.dashboards.web_api.daily_agent import run_daily_agent
+
+            summary["agent"] = run_daily_agent(iid, scored)
+        except Exception as agent_error:
+            summary["agent"] = {
+                "status": "failed",
+                "reason": f"{type(agent_error).__name__}: {agent_error}",
+            }
         res["scoring"] = {"status": "done", **summary}
     except Exception as e:
         res["scoring"] = {"status": "failed", "reason": f"Scoring did not finish: {e}"}
