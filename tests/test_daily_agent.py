@@ -273,3 +273,126 @@ def test_duplicate_upload_reads_original_action_audit(tmp_path, monkeypatch) -> 
     monkeypatch.chdir(tmp_path)
 
     assert get_actions("upload-duplicate")["actions"][0]["action_id"] == "act-2"
+
+
+def test_daily_approval_endpoint_resumes_checkpoint_and_records_audit(tmp_path, monkeypatch) -> None:
+    import json
+
+    from src.agent.deps import AgentDependencies, InMemoryActionLedger
+    from src.agent.graph import compiled_agent
+    from src.dashboards.web_api import daily_agent
+
+    candidate = {
+        "drive_id": "D-4",
+        "site": "site-a",
+        "p_fail": 0.95,
+        "feature_confidence": 0.95,
+        "feature_maturity": "MATURE",
+        "stale_telemetry": False,
+        "as_of": "2026-12-21",
+        "is_last_healthy_node_in_domain": False,
+        "quorum_ok_after_action": True,
+        "high_io_period": False,
+        "maintenance_window_active": False,
+    }
+    def guardrail(proposal):
+        return {
+            "action_id": proposal["action_id"],
+            "passed": True,
+            "violations": [],
+            "final_action": proposal["proposed_action"],
+        }
+
+    deps = AgentDependencies(
+        fleet_state_provider=lambda: {
+            "fleet_snapshot_id": "daily-approval-endpoint-test",
+            "drives": [candidate],
+        },
+        predictor=lambda snapshot: {"drives": snapshot["drives"]},
+        guardrail_evaluator=guardrail,
+        executor=lambda action: {
+            "action_id": action["action_id"],
+            "drive_id": action["drive_id"],
+            "proposed_action": action["proposed_action"],
+            "success": True,
+            "simulated": True,
+        },
+        validator=lambda _result: {
+            "data_integrity_ok": True,
+            "service_continuity_ok": True,
+            "quorum_ok": True,
+        },
+        action_ledger=InMemoryActionLedger(),
+        post_action_guardrail_evaluator=lambda *_args: {"passed": True, "violations": []},
+    )
+    folder = tmp_path / "data" / "intake" / "upload-1"
+    folder.mkdir(parents=True)
+    checkpoint = tmp_path / "data" / "agent" / "daily_agent_checkpoints.sqlite"
+    checkpoint.parent.mkdir(parents=True)
+    ledger_path = tmp_path / "data" / "audit" / "daily_action_ledger.sqlite"
+    ledger_path.parent.mkdir(parents=True)
+    thresholds = {"warn": 0.3, "cordon": 0.6, "migrate": 0.8, "drain": 0.9}
+    plan_kwargs = {
+        "action_thresholds": thresholds,
+        "min_confidence_for_destructive_action": 0.8,
+        "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
+    }
+    thread_id = "daily-drive:D-4"
+
+    with compiled_agent(deps, checkpoint_path=str(checkpoint), plan_kwargs=plan_kwargs) as app:
+        config = {"configurable": {"thread_id": thread_id}}
+        app.invoke({"run_id": "endpoint-approval-run"}, config=config)
+        state = app.get_state(config).values
+        action_id = state["proposed_action"]["action_id"]
+        (folder / "actions.json").write_text(
+            json.dumps(
+                {
+                    "upload_id": "upload-1",
+                    "actions": [
+                        {
+                            "action_id": action_id,
+                            "upload_id": "upload-1",
+                            "drive_id": "D-4",
+                            "date": "2026-12-21",
+                            "action_tier": ActionTier.DRAIN.value,
+                            "action": "Retire drive",
+                            "status": "pending_approval",
+                            "approval_required": True,
+                            "guardrails": state["guardrail_result"],
+                            "candidate": candidate,
+                            "thread_id": thread_id,
+                        }
+                    ],
+                }
+            )
+        )
+    (folder / "result.json").write_text(json.dumps({"accepted": True}))
+
+    class FakeOperationalState:
+        def release(self, _action_id):
+            return None
+
+        def complete_drain(self, _action_id):
+            return None
+
+    monkeypatch.setattr(
+        daily_agent,
+        "_paths",
+        lambda _iid: (folder, checkpoint, ledger_path),
+    )
+    monkeypatch.setattr(daily_agent, "_dependencies", lambda *_args: deps)
+    monkeypatch.setattr(daily_agent, "_load_thresholds", lambda: thresholds)
+    monkeypatch.setattr(daily_agent, "build_operational_state", FakeOperationalState)
+
+    updated = daily_agent.decide_action(
+        "upload-1",
+        action_id,
+        approve=True,
+        operator_id="test-operator",
+        reason_code="approved-in-test",
+        comment="approval flow integration test",
+    )
+
+    assert updated["status"] == "simulated"
+    assert updated["decision"]["approved"] is True
+    assert updated["execution"]["simulated"] is True
