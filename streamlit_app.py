@@ -299,6 +299,13 @@ elif page == "Drive log intake":
                 response.raise_for_status()
                 result = response.json()
                 st.session_state.last_upload_id = result.get("id")
+                if result.get("accepted") and result.get("id"):
+                    score_response = requests.post(
+                        f"{API}/api/intake/{quote(str(result['id']))}/score",
+                        timeout=TIMEOUT,
+                    )
+                    score_response.raise_for_status()
+                    result = score_response.json()
             except requests.RequestException as exc:
                 st.error(f"Upload failed: {exc}")
                 result = None
