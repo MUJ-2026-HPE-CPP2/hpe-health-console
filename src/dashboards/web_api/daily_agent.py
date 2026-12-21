@@ -144,6 +144,10 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
         payload = {
             "upload_id": iid,
             "date": str(scored["date"][0]) if scored.height else None,
+            "model_version": "stack_chrono_h30_seed0",
+            "feature_version": int(
+                yaml.safe_load(Path("configs/features.yaml").read_text())["version"]
+            ),
             "simulation_only": True,
             "actions": [],
         }
