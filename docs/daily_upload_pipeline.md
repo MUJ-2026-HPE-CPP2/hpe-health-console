@@ -26,7 +26,7 @@ That branch exports:
 
 Copy the entire `data/gold/feature_reference/v1/` directory into the console repository at the same relative path. The runtime deliberately refuses to calculate these fleet-wide reference statistics from the uploaded day.
 
-The feature version in `configs/features.yaml` must match the exported manifest. The manifest also fingerprints `configs/features.yaml` and `configs/data.yaml`; the console copies must be byte-identical to the ML repository configs used to build Gold. Copy the matching config files if needed. The upload date must not predate the exported training-statistics cutoff.
+The feature version in `configs/features.yaml` must match the exported manifest. The manifest fingerprints `configs/features.yaml`, `configs/data.yaml`, and `configs/model.yaml`; the console copies must be byte-identical to the ML repository configs used to build Gold. Copy the matching config files if needed. The upload date must not predate the exported training-statistics cutoff. The frozen model directory must also include `stack.json`, the `stage1/`, `stage2_lightgbm/`, and `stage2_cox/` components, and `agent_thresholds_stack_chrono_h30_seed0.json`.
 
 ## Run the console
 
@@ -37,10 +37,12 @@ uv sync
 make web-demo BUNDLE=data/demo/q3_replay PORT=8600
 ```
 
-In another terminal, build both frontend entries:
+In another terminal, build the original frontend and then the isolated daily entry:
 
 ```bash
 make web-build
+cd web
+npx vite build --config vite.daily.config.ts
 ```
 
 Open `http://127.0.0.1:8600/daily.html`. The original operator UI remains available at `/operations`; the copied daily-upload console is served at `/daily.html`.
