@@ -7,7 +7,6 @@ explicitly simulated and cannot touch physical storage hardware.
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -281,7 +280,7 @@ def decide_action(
             },
         ) as app:
             config = {"configurable": {"thread_id": action["thread_id"]}}
-            result = app.invoke(
+            app.invoke(
                 Command(
                     resume={
                         "approved": approve,
@@ -303,7 +302,6 @@ def decide_action(
         }
         action["execution"] = state.get("execution_result")
         action["validation"] = state.get("validation_result")
-        action["decision_record"] = result
     finally:
         ledger.close()
 
