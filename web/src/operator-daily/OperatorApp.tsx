@@ -1102,7 +1102,7 @@ function Intake({ navigate }: { navigate: Nav }) {
     const t = setInterval(() => {
       intakeApi.get(res.id).then((r) => {
         setRes(r);
-        if (r.scoring?.status !== "running") refreshList();
+        if (r.scoring?.status !== "running") { refreshList(); window.dispatchEvent(new Event("daily-upload-updated")); }
       });
     }, 1500);
     return () => clearInterval(t);
