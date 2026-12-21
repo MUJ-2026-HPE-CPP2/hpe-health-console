@@ -145,3 +145,35 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
     (model / "agent_thresholds_stack_chrono_h30_seed0.json").write_text("{}")
     (config / "model.yaml").write_text("threshold:\\n  tier_rule: default\\n")
     assert scoring_plan(dt.date(2026, 12, 21), 30, 30)["status"] == "not_scored"
+
+
+def test_uploaded_drive_logs_include_frozen_score_context(tmp_path: Path, monkeypatch) -> None:
+    from src.dashboards.web_api import intake
+
+    folder = tmp_path / "upload-1"
+    folder.mkdir()
+    pl.DataFrame(
+        {
+            "drive_id": ["D1"],
+            "drive_model": ["ST1000DM0001"],
+            "datacenter": ["site-a"],
+            "smart_5_raw": [3.0],
+        }
+    ).write_parquet(folder / "logs.parquet")
+    pl.DataFrame(
+        {
+            "drive_id": ["D1"],
+            "p_fail": [0.42],
+            "feature_confidence": [0.91],
+            "feature_maturity": ["MATURE"],
+            "stale_telemetry_flag": [False],
+        }
+    ).write_parquet(folder / "scores.parquet")
+    monkeypatch.setattr(intake, "INTAKE_ROOT", tmp_path)
+
+    result = intake.logs("upload-1", q="D1")
+
+    assert result["total"] == 1
+    assert result["rows"][0]["p_fail"] == pytest.approx(0.42)
+    assert result["rows"][0]["feature_confidence"] == pytest.approx(0.91)
+    assert result["rows"][0]["feature_maturity"] == "MATURE"
