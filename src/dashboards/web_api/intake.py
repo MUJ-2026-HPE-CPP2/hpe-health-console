@@ -250,7 +250,17 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
         reference / "expected_by_model.parquet",
         reference / "model_family_zscore_stats.parquet",
     ]
-    if not model.is_dir() or any(not path.is_file() for path in required):
+    required_model = [
+        model / "stack.json",
+        model / "stage1",
+        model / "stage2_lightgbm",
+        model / "stage2_cox",
+    ]
+    if (
+        not model.is_dir()
+        or any(not path.is_file() for path in required)
+        or any(not path.exists() for path in required_model)
+    ):
         return {
             "status": "not_scored",
             "reason": (
