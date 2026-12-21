@@ -70,7 +70,7 @@ def _history_frame(day: dt.date, drive_ids: list[str], *, history_root: Path) ->
     frames = []
     for history_day in [*prior, day]:
         path = history_root / f"date={history_day.isoformat()}" / "drives.parquet"
-        part = pl.read_parquet(path).filter(pl.col("drive_id").cast(pl.String).is_in(drive_ids))
+        part = pl.read_parquet(path).with_columns(\n            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()\n        ).filter(pl.col("drive_id").is_in(drive_ids))
         if part.height:
             frames.append(part)
     if not frames:
@@ -171,14 +171,20 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
                 on="drive_id",
                 how="left",
             )
-            age = (pl.col("date") - pl.col("first_seen_date")).dt.total_days().cast(pl.Float32)
-            gold = gold.with_columns(
-                age.alias("drive_age_days"),
-                (age * age).alias("drive_age_days_squared"),
+            age_from_silver = (pl.col("date") - pl.col("first_seen_date")).dt.total_days()
+            age_from_window = (pl.col("date") - pl.col("date").min().over("drive_id")).dt.total_days()
+            observed_from_silver = (
                 pl.when(pl.col("last_seen_date") < pl.col("date"))
                 .then(pl.col("total_observed_days") + 1)
                 .otherwise(pl.col("total_observed_days"))
-                .alias("_observed_days_as_of"),
+            )
+            observed_from_window = pl.col("date").n_unique().over("drive_id")
+            age = pl.coalesce([age_from_silver, age_from_window]).cast(pl.Float32)
+            observed = pl.coalesce([observed_from_silver, observed_from_window])
+            gold = gold.with_columns(
+                age.alias("drive_age_days"),
+                (age * age).alias("drive_age_days_squared"),
+                observed.alias("_observed_days_as_of"),
             )
             min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
             gold = gold.with_columns(
@@ -189,20 +195,16 @@ def _build_gold(history: pl.DataFrame, day: dt.date, reference_dir: Path) -> tup
                 .otherwise(pl.lit("WARMUP"))
                 .alias("feature_maturity")
             ).drop(["first_seen_date", "last_seen_date", "total_observed_days", "_observed_days_as_of"])
-    if "feature_maturity" not in gold.columns:
+    else:
         min_days = int(data_config.get("feature_maturity", {}).get("min_history_days", 30))
-        maturity = (
-            gold.group_by("drive_id")
-            .agg(pl.len().alias("_observed_days"))
-            .with_columns(
-                pl.when(pl.col("_observed_days") >= min_days)
-                .then(pl.lit("MATURE"))
-                .otherwise(pl.lit("WARMUP"))
-                .alias("feature_maturity")
-            )
-            .select("drive_id", "feature_maturity")
+        gold = gold.with_columns(
+            pl.when(pl.col("stale_telemetry_flag"))
+            .then(pl.lit("STALE"))
+            .when(pl.col("date").n_unique().over("drive_id") >= min_days)
+            .then(pl.lit("MATURE"))
+            .otherwise(pl.lit("WARMUP"))
+            .alias("feature_maturity")
         )
-        gold = gold.join(maturity, on="drive_id", how="left")
     gold = gold.filter(pl.col("date") == day)
 
     required = manifest.get("model_feature_columns", [])
