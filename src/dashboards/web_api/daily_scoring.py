@@ -297,8 +297,13 @@ def score_daily_upload(
         "drive_id", "date", "feature_confidence", "feature_maturity", "stale_telemetry_flag",
         *([c for c in ("drive_model", "model_family", "datacenter") if c in gold.columns]),
     ).with_columns(pl.Series("p_fail", scores).cast(pl.Float64))
+    threshold_meta = json.loads((model_dir / "agent_thresholds_stack_chrono_h30_seed0.json").read_text())
+    model_config = _load_yaml("configs/model.yaml")
+    threshold_key = "action_tiers_cost" if model_config.get("threshold", {}).get("tier_rule") == "cost" else "action_tiers"
     info.update(
         {
+            "watch_line": float(threshold_meta[threshold_key]["warn"]),
+            "action_thresholds": threshold_meta[threshold_key],
             "scorer": str(model_dir),
             "model_version": model_dir.name,
             "horizon_days": 30,
