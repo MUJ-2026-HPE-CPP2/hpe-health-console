@@ -1678,7 +1678,7 @@ function UploadedDay({ date, imports, navigate, page, driveId }: {
           <div className="ops-card-head"><h2>Uploaded drive logs</h2><span className="ops-count">{logs ? `${logs.rows.length} of ${fmt(logs.total)}` : "Loading…"}</span></div>
           {logs && <table className="ops-table">
             <thead><tr><th>Drive</th><th>Site</th><th className="r">Reallocated sectors</th><th className="r">Pending sectors</th><th className="r">Failure risk</th></tr></thead>
-            <tbody>{logs.rows.map((r, i) => <tr key={i}><td className="mono">{r.drive_id}</td><td>{String(r.datacenter ?? "–")}</td><td className="r num">{fmt(r.smart_5_raw as number | null)}</td><td className="r num">{fmt(r.smart_197_raw as number | null)}</td><td className="r num">{risk6(r.p_fail as number | null)}</td></tr>)}</tbody>
+            <tbody>{logs.rows.map((r, i) => <tr key={i}><td><button className="ops-linkbtn mono" onClick={() => navigate(`/operations/drives/${encodeURIComponent(String(r.drive_id))}`, date)}>{String(r.drive_id)}</button></td><td>{String(r.datacenter ?? "–")}</td><td className="r num">{fmt(r.smart_5_raw as number | null)}</td><td className="r num">{fmt(r.smart_197_raw as number | null)}</td><td className="r num">{risk6(r.p_fail as number | null)}</td></tr>)}</tbody>
           </table>}
         </section>}
 
