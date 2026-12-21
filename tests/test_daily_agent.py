@@ -245,3 +245,31 @@ def test_drive_risk_state_persists_across_daily_cycles(tmp_path) -> None:
         assert second["proposed_action"]["proposed_action"] == ActionTier.DRAIN.value
         assert second["human_review_required"] is True
         assert calls == [ActionTier.WARN.value]
+
+
+def test_duplicate_upload_reads_original_action_audit(tmp_path, monkeypatch) -> None:
+    import json
+
+    from src.dashboards.web_api.daily_agent import get_actions
+
+    intake = tmp_path / "data" / "intake"
+    original = intake / "upload-original"
+    duplicate = intake / "upload-duplicate"
+    original.mkdir(parents=True)
+    duplicate.mkdir(parents=True)
+    (original / "actions.json").write_text(
+        json.dumps({"upload_id": "upload-original", "actions": [{"action_id": "act-2"}]})
+    )
+    (duplicate / "result.json").write_text(
+        json.dumps(
+            {
+                "drive_history": {
+                    "status": "duplicate",
+                    "original_upload_id": "upload-original",
+                }
+            }
+        )
+    )
+    monkeypatch.chdir(tmp_path)
+
+    assert get_actions("upload-duplicate")["actions"][0]["action_id"] == "act-2"
