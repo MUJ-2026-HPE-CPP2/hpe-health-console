@@ -36,7 +36,11 @@ def _paths(iid: str) -> tuple[Path, Path, Path]:
     audit.mkdir(parents=True, exist_ok=True)
     agent_state = Path("data/agent")
     agent_state.mkdir(parents=True, exist_ok=True)
-    return folder, agent_state / "daily_agent_checkpoints.sqlite", audit / "daily_action_ledger.sqlite"
+    return (
+        folder,
+        agent_state / "daily_agent_checkpoints.sqlite",
+        audit / "daily_action_ledger.sqlite",
+    )
 
 
 def _load_thresholds() -> dict[str, float]:
@@ -191,12 +195,16 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                         "feature_confidence": candidate["feature_confidence"],
                         "feature_maturity": candidate["feature_maturity"],
                         "action_tier": prior_tier,
-                        "action": prior_pending.get("action", ACTION_LABELS.get(prior_tier, "Watch")),
+                        "action": prior_pending.get(
+                            "action", ACTION_LABELS.get(prior_tier, "Watch")
+                        ),
                         "status": "awaiting_prior_approval",
                         "approval_required": False,
                         "previous_upload_id": prior_pending.get("upload_id"),
                         "previous_action_id": prior_pending.get("action_id"),
-                        "rationale": "A previous daily action for this drive is still awaiting approval.",
+                        "rationale": (
+                            "A previous daily action for this drive is still awaiting approval."
+                        ),
                         "simulated": True,
                     }
                 )
