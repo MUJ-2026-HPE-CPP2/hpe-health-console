@@ -131,7 +131,9 @@ export default function OperatorApp() {
     const [path, query = ""] = current.split("?");
     const q = new URLSearchParams(query);
     q.set("date", d);
+    if (!meta?.dates.includes(d)) q.delete("view");
     window.history.replaceState({}, "", `${window.location.pathname}#${path}?${q}`);
+    setRoute(parseRoute());
   };
 
   const decide = (key: string, v: Decision | null) => {
