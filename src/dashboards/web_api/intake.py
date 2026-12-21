@@ -126,14 +126,16 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
         raise IntakeError(f"Expected one daily file with a single date, found {len(dates)} dates")
     day: dt.date = dates[0]
     null_serial = df["serial_number"].null_count()
-    df = df.filter(pl.col("serial_number").is_not_null())
+    df = df.filter(pl.col("serial_number").is_not_null()).with_columns(
+        pl.col("serial_number").cast(pl.String).str.strip_chars().str.to_uppercase()
+    )
     dup = df.height - df["serial_number"].n_unique()
     if null_dates:
         warnings.append(f"{null_dates} rows without a date were skipped")
     if null_serial:
         warnings.append(f"{null_serial} rows without a serial number were skipped")
     if dup:
-        warnings.append(f"{dup} duplicate drive rows on the same day")
+        raise IntakeError(f"{dup} duplicate drive rows on the same day; expected one row per drive.")
 
     present_core = [c for c in CORE_SMART if c in df.columns]
     present_ctx = [c for c in CONTEXT_SMART if c in df.columns]
