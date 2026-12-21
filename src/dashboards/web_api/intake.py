@@ -258,7 +258,13 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
                 "Build features in the ML repository and make the exported references available."
             ),
         }
-    manifest = json.loads((reference / "manifest.json").read_text())
+    try:
+        manifest = json.loads((reference / "manifest.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return {
+            "status": "not_scored",
+            "reason": "Feature reference manifest is unreadable; rebuild and recopy the reference.",
+        }
     if int(manifest.get("feature_version", -1)) != int(features["version"]):
         return {
             "status": "not_scored",
