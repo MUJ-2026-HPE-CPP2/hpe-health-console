@@ -188,3 +188,60 @@ def test_pending_approval_is_carried_forward_to_next_daily_upload(tmp_path, monk
 
     assert pending is not None
     assert pending["action_id"] == "act-1"
+
+
+def test_drive_risk_state_persists_across_daily_cycles(tmp_path) -> None:
+    from src.agent.deps import AgentDependencies, InMemoryActionLedger
+    from src.agent.graph import compiled_agent
+
+    calls = []
+    drives = [
+        {
+            "drive_id": "D-3",
+            "p_fail": 0.95,
+            "feature_confidence": 0.95,
+            "feature_maturity": "MATURE",
+            "stale_telemetry": False,
+            "as_of": "2026-12-21",
+        }
+    ]
+    deps = AgentDependencies(
+        fleet_state_provider=lambda: {"fleet_snapshot_id": "daily-cycle-test", "drives": drives},
+        predictor=lambda snapshot: {"drives": snapshot["drives"]},
+        guardrail_evaluator=lambda proposal: {
+            "action_id": proposal["action_id"],
+            "passed": True,
+            "violations": [],
+            "final_action": proposal["proposed_action"],
+        },
+        executor=lambda action: calls.append(action["proposed_action"])
+        or {"action_id": action["action_id"], "success": True, "simulated": True},
+        validator=lambda _result: {
+            "data_integrity_ok": True,
+            "service_continuity_ok": True,
+            "quorum_ok": True,
+        },
+        action_ledger=InMemoryActionLedger(),
+        post_action_guardrail_evaluator=lambda *_args: {"passed": True, "violations": []},
+    )
+    with compiled_agent(
+        deps,
+        checkpoint_path=str(tmp_path / "cycles.sqlite"),
+        plan_kwargs={
+            "action_thresholds": {"warn": 0.3, "cordon": 0.6, "migrate": 0.8, "drain": 0.9},
+            "min_confidence_for_destructive_action": 0.8,
+            "hysteresis_cycles_required": 2,
+            "human_review_tiers": {ActionTier.MIGRATE.value, ActionTier.DRAIN.value},
+        },
+    ) as app:
+        config = {"configurable": {"thread_id": "daily-drive:D-3"}}
+        app.invoke({"run_id": "cycle-1"}, config=config)
+        first = app.get_state(config).values
+        assert first["proposed_action"]["proposed_action"] == ActionTier.WARN.value
+        assert calls == [ActionTier.WARN.value]
+
+        app.invoke({"run_id": "cycle-2"}, config=config)
+        second = app.get_state(config).values
+        assert second["proposed_action"]["proposed_action"] == ActionTier.DRAIN.value
+        assert second["human_review_required"] is True
+        assert calls == [ActionTier.WARN.value]
