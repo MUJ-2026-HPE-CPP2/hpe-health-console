@@ -58,6 +58,8 @@ export default function OperatorApp() {
   const [dailyImports, setDailyImports] = useState<(Partial<ImportResult> & { scoring_status?: string })[]>([]);
   const refreshDailyImports = useCallback(() => { intakeApi.list().then(setDailyImports).catch(() => undefined); }, []);
   const availableDates = useMemo(() => Array.from(new Set([...(meta?.dates ?? []), ...dailyImports.filter((r) => r.accepted && r.date).map((r) => r.date as string)])).sort(), [meta, dailyImports]);
+  const hasUploadedDate = !!date && dailyImports.some((r) => r.accepted && r.date === date);
+  const showUploadedDate = !!date && !!meta && route.query.get("view") !== "replay" && (hasUploadedDate || !meta.dates.includes(date));
   const [decisions, setDecisions] = useState<Decisions>(() => {
     try {
       return JSON.parse(sessionStorage.getItem("ops-decisions") || "{}") as Decisions;
@@ -235,28 +237,34 @@ export default function OperatorApp() {
         </nav>
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
-          {!error && (!date || !meta || (meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
-          {!error && date && meta && !meta.dates.includes(date) && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} driveId={route.drive} />}
-          {!error && day && date && meta && route.page === "operations" && (
+          {!error && (!date || !meta || (!showUploadedDate && meta.dates.includes(date) && !day)) && <div className="ops-loading">Loading…</div>}
+          {!error && showUploadedDate && route.page !== "intake" && <UploadedDay date={date} imports={dailyImports} navigate={navigate} page={route.page} driveId={route.drive} />}
+          {!error && !showUploadedDate && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
-          {!error && day && date && meta && route.page === "logs" && (
+          {!error && !showUploadedDate && day && date && meta && route.page === "logs" && (
             <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} />
           )}
-          {!error && day && date && route.page === "actions" && (
+          {!error && !showUploadedDate && day && date && route.page === "actions" && (
             <Actions day={day} openDrive={openDrive} decisions={decisions} />
           )}
-          {!error && day && date && route.page === "approvals" && (
+          {!error && !showUploadedDate && day && date && route.page === "approvals" && (
             <Approvals day={day} openDrive={openDrive} decisions={decisions} decide={decide} />
           )}
-          {!error && day && date && route.page === "sites" && (
+          {!error && !showUploadedDate && day && date && route.page === "sites" && (
             <Sites day={day} navigate={navigate} openDrive={openDrive} />
           )}
-          {!error && day && date && meta && route.page === "history" && (
+          {!error && !showUploadedDate && day && date && meta && route.page === "history" && (
             <History selected={date} navigate={navigate} meta={meta} uploads={dailyImports} />
           )}
-          {!error && date && route.page === "drive" && route.drive && (
+          {!error && !showUploadedDate && date && route.page === "drive" && route.drive && (
             <DrivePage id={route.drive} date={date} navigate={navigate} decisions={decisions} decide={decide} />
+          )}
+          {!error && !showUploadedDate && hasUploadedDate && date && (
+            <div className="ops-note">
+              A daily upload also exists for this date.
+              <button className="ops-linkbtn" onClick={() => navigate("/operations", date, { view: "upload" })}>Open uploaded daily file</button>
+            </div>
           )}
           {!error && route.page === "intake" && <Intake navigate={navigate} />}
         </main>
@@ -1530,6 +1538,7 @@ function UploadedDay({ date, imports, navigate, page, driveId }: {
       <div className="ops-title-row">
         <h1>{page === "approvals" ? "Approvals" : page === "actions" ? "Actions" : page === "sites" ? "Sites" : page === "logs" ? "Drive logs" : page === "history" ? "History" : "Daily upload"} · {longDate(date)}</h1>
         <span className="ops-day-label">Uploaded drive-log date · simulation only</span>
+        {meta?.dates.includes(date) && <button className="ops-linkbtn" onClick={() => navigate("/operations", date, { view: "replay" })}>Open recorded Q3 replay</button>}
       </div>
       {!record && <div className="ops-loading">Loading uploaded file…</div>}
       {record && <>
