@@ -1542,6 +1542,11 @@ function UploadedDay({ date, imports, navigate, page }: {
         {page === "actions" && <section className="ops-card">
           <div className="ops-card-head"><h2>Daily agent actions</h2><span className="ops-count">Frozen model · MAPE-K · simulated</span></div>
           {actionRows(actions)}
+          {actions.filter((a) => a.status === "blocked").map((a) => (
+            <p className="ops-note" key={a.action_id}>
+              {a.drive_id}: {(a.guardrails?.violations ?? []).map((v) => v.message).join("; ") || "Blocked by a hard guardrail."}
+            </p>
+          ))}
           <p className="ops-note">No real drive writes, migration, or retirement operations are performed.</p>
         </section>}
 
