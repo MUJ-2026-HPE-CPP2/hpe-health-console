@@ -119,6 +119,9 @@ def make_plan_node(
                 "proposed_action": None,
                 "guardrail_result": None,
                 "human_review_required": False,
+                "human_decision": None,
+                "execution_result": None,
+                "validation_result": None,
             }
 
         top_drive = max(drives, key=lambda d: d["p_fail"])
@@ -216,6 +219,12 @@ def make_plan_node(
             "proposed_action": proposal,
             "guardrail_result": guardrail_result,
             "human_review_required": requires_review,
+            "human_decision": None,
+            "human_review_operator_id": None,
+            "human_review_reason_code": None,
+            "human_review_comment": None,
+            "execution_result": None,
+            "validation_result": None,
             "drive_risk_state": drive_risk_state,
         }
 
