@@ -128,16 +128,25 @@ def create_app(
         if intake.get(iid) is None:
             raise HTTPException(404, "no such import")
         body = await request.json()
+        if not isinstance(body, dict) or not isinstance(body.get("approve"), bool):
+            raise HTTPException(422, "approve must be a boolean")
+        if not isinstance(body.get("operator_id"), str) or not isinstance(
+            body.get("reason_code"), str
+        ):
+            raise HTTPException(422, "operator_id and reason_code must be strings")
+        comment = body.get("comment")
+        if comment is not None and not isinstance(comment, str):
+            raise HTTPException(422, "comment must be a string")
         from src.dashboards.web_api.daily_agent import decide_action
 
         try:
             return decide_action(
                 iid,
                 action_id,
-                approve=bool(body.get("approve")),
-                operator_id=str(body.get("operator_id", "")),
-                reason_code=str(body.get("reason_code", "")),
-                comment=body.get("comment"),
+                approve=body["approve"],
+                operator_id=body["operator_id"],
+                reason_code=body["reason_code"],
+                comment=comment,
             )
         except KeyError as exc:
             raise HTTPException(404, str(exc)) from exc
