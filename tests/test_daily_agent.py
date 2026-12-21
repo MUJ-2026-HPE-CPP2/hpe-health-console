@@ -275,7 +275,9 @@ def test_duplicate_upload_reads_original_action_audit(tmp_path, monkeypatch) -> 
     assert get_actions("upload-duplicate")["actions"][0]["action_id"] == "act-2"
 
 
-def test_daily_approval_endpoint_resumes_checkpoint_and_records_audit(tmp_path, monkeypatch) -> None:
+def test_daily_approval_endpoint_resumes_checkpoint_and_records_audit(
+    tmp_path, monkeypatch
+) -> None:
     import json
 
     from src.agent.deps import AgentDependencies, InMemoryActionLedger
