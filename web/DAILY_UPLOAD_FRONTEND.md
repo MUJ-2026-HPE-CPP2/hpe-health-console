@@ -24,9 +24,12 @@ npx vite build --config vite.daily.config.ts
 - A date selector that combines recorded replay dates with accepted uploaded-file dates.
 - A dedicated summary view when an uploaded date is not part of the recorded Q3 replay.
 - Uploaded dates and file/scoring status in History.
-- Automatic refresh of the date list after a file is uploaded or scoring completes.
+- Uploaded-day Operations, Drive logs, Actions, Approvals, Sites, and per-drive Details views.
+- Daily action approval/decline controls backed by the checkpointed agent API.
+- Feature confidence, maturity, SMART telemetry, and risk context on uploaded Drive Details.
+- Automatic refresh of the date list after a file is uploaded or scoring completes, plus retry/polling for scoring or agent failures.
 - Hash-based navigation so the standalone `daily.html` page stays inside the copied app.
 
-## Important current boundary
+## Safety boundary
 
-The UI shows only values returned by the existing intake API. For uploaded dates that are not part of the replay, the copied console shows upload, history, site, and scoring metadata. It does not fabricate action tiers, approvals, or drive-level decisions. Those require the daily feature-generation/scoring and agent-output APIs to be completed and wired in.
+The copied UI shows only values returned by the daily intake, scoring, and agent APIs. Daily agent recommendations reuse the frozen model thresholds and guardrails. Approval decisions are checkpointed and audited. Every executor call is simulation-only; the UI does not perform real drive writes, migrations, or retirements.
