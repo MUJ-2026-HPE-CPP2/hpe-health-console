@@ -153,7 +153,9 @@ def _build_gold(
     manifest = json.loads(manifest_path.read_text())
     feature_config = _load_yaml("configs/features.yaml")
     config_hashes = {
-        "features_config_sha256": hashlib.sha256(Path("configs/features.yaml").read_bytes()).hexdigest(),
+        "features_config_sha256": hashlib.sha256(
+            Path("configs/features.yaml").read_bytes()
+        ).hexdigest(),
         "data_config_sha256": hashlib.sha256(Path("configs/data.yaml").read_bytes()).hexdigest(),
         "model_config_sha256": hashlib.sha256(Path("configs/model.yaml").read_bytes()).hexdigest(),
     }
