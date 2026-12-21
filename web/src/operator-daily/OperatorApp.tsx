@@ -1345,6 +1345,7 @@ function Intake({ navigate }: { navigate: Nav }) {
                 )}
                 {sc && (sc.status === "not_scored" || sc.status === "failed") && <p className="ink-small">{sc.reason}</p>}
                 {sc && (sc.status === "running" || sc.status === "ready") && <p className="ink-small">Scoring…</p>}
+                {sc?.agent && <p className="ink-small">Agent: {sc.agent.status}{sc.agent.reason ? ` · ${sc.agent.reason}` : ""}</p>}
                 {sc && (sc.status === "not_scored" || sc.status === "failed") && (
                   <button className="ops-btn" onClick={retryScore} disabled={!!busy}>Retry scoring</button>
                 )}
@@ -1518,6 +1519,8 @@ function UploadedDay({ date, imports, navigate, page }: {
             <span>Received <b>{record.received_at?.replace("T", " ").slice(0, 16) ?? "–"}</b></span>
           </div>
         </section>
+
+        {score?.agent?.status === "failed" && <div className="ops-error">Agent decision stage failed: {score.agent.reason ?? "Unknown error"}</div>}
 
         {page === "operations" && <>
           <div className="ops-kpis ops-kpis-4">
