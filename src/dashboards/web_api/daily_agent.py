@@ -7,6 +7,7 @@ explicitly simulated and cannot touch physical storage hardware.
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,9 @@ def _paths(iid: str) -> tuple[Path, Path, Path]:
     folder.mkdir(parents=True, exist_ok=True)
     audit = Path("data/audit")
     audit.mkdir(parents=True, exist_ok=True)
-    return folder, folder / "agent_checkpoints.sqlite", audit / "daily_action_ledger.sqlite"
+    agent_state = Path("data/agent")
+    agent_state.mkdir(parents=True, exist_ok=True)
+    return folder, agent_state / "daily_agent_checkpoints.sqlite", audit / "daily_action_ledger.sqlite"
 
 
 def _load_thresholds() -> dict[str, float]:
@@ -100,6 +103,23 @@ def _write_records(path: Path, payload: dict[str, Any]) -> None:
     temp.replace(path)
 
 
+def _pending_action_for_drive(drive_id: str, current_upload_id: str) -> dict[str, Any] | None:
+    intake_root = Path("data/intake")
+    if not intake_root.is_dir():
+        return None
+    for actions_path in intake_root.glob("*/actions.json"):
+        if actions_path.parent.name == current_upload_id:
+            continue
+        try:
+            payload = json.loads(actions_path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        for action in payload.get("actions", []):
+            if action.get("drive_id") == drive_id and action.get("status") == "pending_approval":
+                return action
+    return None
+
+
 def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
     """Run one MAPE-K cycle per above-WATCH drive and persist action/approval state."""
     folder, checkpoint_path, ledger_path = _paths(iid)
@@ -157,8 +177,33 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                 "high_io_period": False,
                 "maintenance_window_active": False,
             }
+            prior_pending = _pending_action_for_drive(candidate["drive_id"], iid)
+            if prior_pending:
+                prior_tier = str(prior_pending.get("action_tier", ActionTier.WARN.value))
+                records.append(
+                    {
+                        "action_id": f"held-{iid}-{candidate['drive_id']}",
+                        "upload_id": iid,
+                        "date": str(row.get("date")),
+                        "drive_id": candidate["drive_id"],
+                        "site": row.get("site"),
+                        "risk": candidate["p_fail"],
+                        "feature_confidence": candidate["feature_confidence"],
+                        "feature_maturity": candidate["feature_maturity"],
+                        "action_tier": prior_tier,
+                        "action": prior_pending.get("action", ACTION_LABELS.get(prior_tier, "Watch")),
+                        "status": "awaiting_prior_approval",
+                        "approval_required": False,
+                        "previous_upload_id": prior_pending.get("upload_id"),
+                        "previous_action_id": prior_pending.get("action_id"),
+                        "rationale": "A previous daily action for this drive is still awaiting approval.",
+                        "simulated": True,
+                    }
+                )
+                continue
+
             deps = _dependencies(candidate, snapshot_id, ledger)
-            thread_id = f"{iid}:{candidate['drive_id']}"
+            thread_id = f"daily-drive:{candidate['drive_id']}"
             with compiled_agent(
                 deps,
                 checkpoint_path=str(checkpoint_path),
@@ -171,7 +216,7 @@ def run_daily_agent(iid: str, scored: pl.DataFrame) -> dict[str, Any]:
                 },
             ) as app:
                 config = {"configurable": {"thread_id": thread_id}}
-                app.invoke({}, config=config)
+                app.invoke({"run_id": str(uuid.uuid4())}, config=config)
                 snapshot = app.get_state(config)
                 state = snapshot.values
                 proposal = state.get("proposed_action") or {}
