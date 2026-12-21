@@ -275,6 +275,19 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
             "status": "not_scored",
             "reason": "Feature reference manifest is unreadable; rebuild and recopy the reference.",
         }
+    features_hash = hashlib.sha256(Path("configs/features.yaml").read_bytes()).hexdigest()
+    data_hash = hashlib.sha256(Path("configs/data.yaml").read_bytes()).hexdigest()
+    if (
+        manifest.get("features_config_sha256") != features_hash
+        or manifest.get("data_config_sha256") != data_hash
+    ):
+        return {
+            "status": "not_scored",
+            "reason": (
+                "Training and console feature/data configs differ. Copy the matching "
+                "configs from the ML repository or rebuild the feature reference."
+            ),
+        }
     if int(manifest.get("feature_version", -1)) != int(features["version"]):
         return {
             "status": "not_scored",
