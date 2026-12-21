@@ -1466,8 +1466,9 @@ function UploadedDay({ date, imports, navigate, page, driveId }: {
   useEffect(() => {
     if (!record?.id) return;
     intakeApi.actions(record.id).then((payload) => setActions(payload.actions ?? [])).catch(() => setActions([]));
-    if (page === "logs" || page === "drive") intakeApi.logs(record.id, 1, 200).then(setLogs).catch(() => setLogs(null));
-  }, [record?.id, record?.scoring?.status, page, refreshKey]);
+    if (page === "logs") intakeApi.logs(record.id, 1, 200).then(setLogs).catch(() => setLogs(null));
+    if (page === "drive" && driveId) intakeApi.logs(record.id, 1, 1, driveId).then(setLogs).catch(() => setLogs(null));
+  }, [record?.id, record?.scoring?.status, page, driveId, refreshKey]);
 
   useEffect(() => {
     if (!record?.id || record.scoring?.status !== "running") return;
