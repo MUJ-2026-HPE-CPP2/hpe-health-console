@@ -103,6 +103,7 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
     (model / "stack.json").write_text("{}")
     for component in ("stage1", "stage2_lightgbm", "stage2_cox"):
         (model / component).mkdir()
+    (model / "agent_thresholds_stack_chrono_h30_seed0.json").write_text("{}")
     reference = tmp_path / "data" / "gold" / "feature_reference" / "v1"
     reference.mkdir(parents=True)
     reference_files = (
@@ -121,6 +122,9 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
                 ).hexdigest(),
                 "data_config_sha256": hashlib.sha256(
                     (config / "data.yaml").read_bytes()
+                ).hexdigest(),
+                "model_config_sha256": hashlib.sha256(
+                    (config / "model.yaml").read_bytes()
                 ).hexdigest(),
                 "canonical_attribute_names": ["reallocated_sector_count"],
                 "model_feature_columns": ["drive_age_days"],
