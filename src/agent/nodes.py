@@ -79,6 +79,7 @@ def make_plan_node(
     cooldown_seconds: int | None = None,
     control_fraction: float | None = None,
     control_salt: str | None = None,
+    human_review_tiers: set[str] | None = None,
     knowledge_rule: KnowledgeRule | None = None,
     knowledge_rule_params: dict[str, Any] | None = None,
 ):
@@ -109,6 +110,7 @@ def make_plan_node(
         control_fraction if control_fraction is not None else defaults.control_fraction
     )
     resolved_control_salt: str = control_salt if control_salt is not None else defaults.control_salt
+    resolved_human_review_tiers = human_review_tiers or set()
 
     def plan(state: AgentState) -> dict[str, Any]:
         drives = state["prediction_summary"].get("drives", [])
@@ -201,7 +203,11 @@ def make_plan_node(
         }
         guardrail_result = deps.guardrail_evaluator(proposal)
 
-        requires_review = (not guardrail_result["passed"]) or tier == ActionTier.HUMAN_REVIEW
+        requires_review = (
+            (not guardrail_result["passed"])
+            or tier == ActionTier.HUMAN_REVIEW
+            or tier.value in resolved_human_review_tiers
+        )
         return {
             "proposed_action": proposal,
             "guardrail_result": guardrail_result,
