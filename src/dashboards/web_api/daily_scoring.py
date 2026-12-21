@@ -224,7 +224,10 @@ def _build_gold(
     # last-seen values to score an upload that predates the Silver snapshot.
     data_config = _load_yaml("configs/data.yaml")
     metadata_path = reference_dir / "drive_metadata.parquet"
-    if not metadata_path.is_file() and "drive_age_days" in manifest.get("model_feature_columns", []):
+    if (
+        not metadata_path.is_file()
+        and "drive_age_days" in manifest.get("model_feature_columns", [])
+    ):
         raise FileNotFoundError(
             "Frozen drive_metadata.parquet is required to reproduce lifecycle-age features. "
             "Rebuild feature references in the ML repository."
