@@ -302,7 +302,7 @@ def _summarize(
     mapped = pl.read_parquet(res["mapped_file"]).select(
         pl.col("drive_id").str.strip_chars().str.to_uppercase()
     )
-    warn = float(svc.thresholds["warn"])
+    warn = float(info.get("watch_line", svc.thresholds["warn"]))
     joined = mapped.join(scored.select("drive_id", "p_fail"), on="drive_id", how="left")
     out: dict[str, Any] = {
         **info,
