@@ -220,7 +220,10 @@ def _build_gold(
             pl.lit(None, dtype=pl.Date).alias("last_seen_date")
         )
     fallback_gap = (
-        pl.when(pl.col("last_seen_date").is_not_null() & (pl.col("last_seen_date") < pl.col("date")))
+        pl.when(
+            pl.col("last_seen_date").is_not_null()
+            & (pl.col("last_seen_date") < pl.col("date"))
+        )
         .then((pl.col("date") - pl.col("last_seen_date")).dt.total_days())
         .otherwise(stale_gap_days + 1)
     )
