@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from src.dashboards.web_api.daily_agent import ACTION_LABELS, _load_thresholds
 from data_contracts.schemas import ActionTier
+from src.dashboards.web_api.daily_agent import ACTION_LABELS, _load_thresholds
 
 
 def test_daily_action_labels_match_operator_language() -> None:
