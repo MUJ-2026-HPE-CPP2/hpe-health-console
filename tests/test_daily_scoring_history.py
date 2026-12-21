@@ -98,6 +98,9 @@ def test_scoring_plan_requires_matching_frozen_feature_references(
     (config / "features.yaml").write_text("version: 1\n")
     model = tmp_path / "frozen_runs" / "stack_chrono_h30_seed0"
     model.mkdir(parents=True)
+    (model / "stack.json").write_text("{}")
+    for component in ("stage1", "stage2_lightgbm", "stage2_cox"):
+        (model / component).mkdir()
     reference = tmp_path / "data" / "gold" / "feature_reference" / "v1"
     reference.mkdir(parents=True)
     reference_files = (
