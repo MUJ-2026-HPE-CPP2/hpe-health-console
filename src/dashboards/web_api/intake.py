@@ -565,8 +565,20 @@ def logs(iid: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -
     f = pl.read_parquet(folder / "logs.parquet")
     sp = folder / "scores.parquet"
     if sp.exists():
+        score_frame = pl.read_parquet(sp)
+        score_columns = [
+            column
+            for column in (
+                "drive_id",
+                "p_fail",
+                "feature_confidence",
+                "feature_maturity",
+                "stale_telemetry_flag",
+            )
+            if column in score_frame.columns
+        ]
         f = f.with_columns(pl.col("drive_id").str.strip_chars().str.to_uppercase()).join(
-            pl.read_parquet(sp).select("drive_id", "p_fail"), on="drive_id", how="left"
+            score_frame.select(score_columns), on="drive_id", how="left"
         )
     if q.strip():
         f = f.filter(pl.col("drive_id").str.contains(q.strip(), literal=True))
