@@ -1453,6 +1453,7 @@ function UploadedDay({ date, imports, navigate, page }: {
   const [logs, setLogs] = useState<{ total: number; rows: Record<string, string | number | null>[]; scored: boolean } | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -1466,6 +1467,27 @@ function UploadedDay({ date, imports, navigate, page }: {
     intakeApi.actions(record.id).then((payload) => setActions(payload.actions ?? [])).catch(() => setActions([]));
     if (page === "logs") intakeApi.logs(record.id, 1, 25).then(setLogs).catch(() => setLogs(null));
   }, [record?.id, record?.scoring?.status, page, refreshKey]);
+
+  useEffect(() => {
+    if (!record?.id || record.scoring?.status !== "running") return;
+    const timer = window.setInterval(() => {
+      intakeApi.get(record.id!).then(setRecord).catch(() => undefined);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [record?.id, record?.scoring?.status]);
+
+  const retryScore = async () => {
+    if (!record?.id) return;
+    setRetrying(true);
+    try {
+      await intakeApi.score(record.id);
+      setRecord(await intakeApi.get(record.id));
+    } catch (e) {
+      setActionError(String(e));
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   const score = record?.scoring;
   const sites = record?.site_breakdown ?? (record?.sites || []);
@@ -1525,6 +1547,12 @@ function UploadedDay({ date, imports, navigate, page }: {
         </section>
 
         {score?.agent?.status === "failed" && <div className="ops-error">Agent decision stage failed: {score.agent.reason ?? "Unknown error"}</div>}
+        {actionError && <div className="ops-error">{actionError}</div>}
+        {(score?.status === "failed" || score?.agent?.status === "failed") && (
+          <button className="ops-btn" disabled={retrying} onClick={retryScore}>
+            {retrying ? "Retrying…" : "Retry scoring and agent"}
+          </button>
+        )}
 
         {page === "operations" && <>
           <div className="ops-kpis ops-kpis-4">
