@@ -135,12 +135,14 @@ if "selected_day" not in st.session_state or st.session_state.selected_day not i
 # Header/date selector
 head_left, head_right = st.columns([5, 2])
 with head_left:
-    source_label = (meta.get("date_sources") or {}).get(selected, "q3_replay")
-    source_text = "Daily CSV upload" if source_label == "daily_upload" else "Recorded replay · Q3 2026"
-    st.markdown(f'<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span><span>{source_text}</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span></div>', unsafe_allow_html=True)
 with head_right:
     selected = st.selectbox("Replay date", dates, index=dates.index(st.session_state.selected_day) if st.session_state.selected_day in dates else 0, label_visibility="collapsed", format_func=lambda x: date.fromisoformat(x).strftime("%-d %b %Y"))
     st.session_state.selected_day = selected
+
+source_label = (meta.get("date_sources") or {}).get(selected, "q3_replay")
+source_text = "Daily CSV upload" if source_label == "daily_upload" else "Recorded replay · Q3 2026"
+st.markdown(f'<div style="text-align:right;color:#69736f;font-size:12px;margin-top:-8px">{source_text}</div>', unsafe_allow_html=True)
 
 day = api(f"/api/operator/day/{quote(selected)}")
 if day is None:
