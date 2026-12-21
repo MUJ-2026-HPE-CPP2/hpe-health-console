@@ -212,7 +212,7 @@ def test_daily_gold_builder_builds_model_schema_from_31_day_history(tmp_path: Pa
             "capacity_bytes": 1_000_000_000,
             "failure": 0,
         }
-        for attribute, smart_id in smart_ids.items():
+        for _attribute, smart_id in smart_ids.items():
             row[f"smart_{smart_id}_raw"] = float(10 + 30 - offset)
         rows.append(row)
     history = pl.DataFrame(rows)
