@@ -26,7 +26,7 @@ That branch exports:
 
 Copy the entire `data/gold/feature_reference/v1/` directory into the console repository at the same relative path. The runtime deliberately refuses to calculate these fleet-wide reference statistics from the uploaded day.
 
-The feature version in `configs/features.yaml` must match the exported manifest. The upload date must not predate the exported training-statistics cutoff.
+The feature version in `configs/features.yaml` must match the exported manifest. The manifest also fingerprints `configs/features.yaml` and `configs/data.yaml`; the console copies must be byte-identical to the ML repository configs used to build Gold. Copy the matching config files if needed. The upload date must not predate the exported training-statistics cutoff.
 
 ## Run the console
 
