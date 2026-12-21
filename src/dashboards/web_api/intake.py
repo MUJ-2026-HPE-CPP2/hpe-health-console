@@ -255,11 +255,13 @@ def scoring_plan(day: dt.date, prior: int, need: int) -> dict[str, Any]:
         model / "stage1",
         model / "stage2_lightgbm",
         model / "stage2_cox",
+        model / "agent_thresholds_stack_chrono_h30_seed0.json",
     ]
     if (
         not model.is_dir()
         or any(not path.is_file() for path in required)
-        or any(not path.exists() for path in required_model)
+        or any(not path.exists() for path in required_model[:-1])
+        or not required_model[-1].is_file()
     ):
         return {
             "status": "not_scored",
