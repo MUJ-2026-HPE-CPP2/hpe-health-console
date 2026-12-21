@@ -156,3 +156,35 @@ def test_hard_guardrail_blocks_without_an_approval_override(tmp_path) -> None:
         assert state["human_review_required"] is False
         assert state["execution_result"] is None
         assert calls == []
+
+
+def test_pending_approval_is_carried_forward_to_next_daily_upload(tmp_path, monkeypatch) -> None:
+    import json
+
+    from src.dashboards.web_api.daily_agent import _pending_action_for_drive
+
+    intake = tmp_path / "data" / "intake"
+    prior = intake / "upload-previous"
+    current = intake / "upload-current"
+    prior.mkdir(parents=True)
+    current.mkdir(parents=True)
+    (prior / "actions.json").write_text(
+        json.dumps(
+            {
+                "actions": [
+                    {
+                        "action_id": "act-1",
+                        "upload_id": "upload-previous",
+                        "drive_id": "D-1",
+                        "status": "pending_approval",
+                    }
+                ]
+            }
+        )
+    )
+    monkeypatch.chdir(tmp_path)
+
+    pending = _pending_action_for_drive("D-1", "upload-current")
+
+    assert pending is not None
+    assert pending["action_id"] == "act-1"
