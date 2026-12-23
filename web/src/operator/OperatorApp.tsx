@@ -831,7 +831,7 @@ function History({ selected, navigate, meta, source }: { selected: string; navig
       <div className="ops-title-row">
         <h1>History</h1>
         <span className="ops-day-label">
-          {longDate(meta.dates[0])} – {longDate(meta.dates[meta.dates.length - 1])}
+          Q3 replay and daily uploads
         </span>
       </div>
       {qs && (
@@ -872,8 +872,8 @@ function History({ selected, navigate, meta, source }: { selected: string; navig
           <tbody>
             {(days ?? []).map((d) => (
               <tr
-                key={d.date}
-                className={`clickable${d.date === selected ? " selected" : ""}`}
+                key={d.date + String((d as any).source ?? "q3_replay")}
+                className={`clickable${d.date === selected && ((d as any).source === "daily_upload") === (source === "daily_upload") ? " selected" : ""}`}
                 onClick={() => navigate("/operations", d.date, { source: (d as any).source === "daily_upload" ? "daily_upload" : "q3_replay" })}
               >
                 <td className="strong">{longDate(d.date)}</td>
