@@ -4,23 +4,27 @@ This is the operator console for the HPE disk-failure project. It replays record
 
 ## Run
 
-Install the Python environment once with `uv sync`, and make sure Node and npm are installed for the frontend build.
+Streamlit is the default interactive user interface. Install the Python environment once:
 
-Backend, which also serves the frontend:
-
-```
-make web-demo SCORES=data/tmp/demo_q3/daily_scores
+```bash
+uv sync
 ```
 
-The first run builds the frontend into `web/dist`. Then open http://127.0.0.1:8600/operations
+Launch both the API and Streamlit with:
 
-Frontend on its own: start the backend first, then
-
-```
-cd web && npm run dev
+```bash
+make
 ```
 
-and open http://127.0.0.1:5173/operations
+Open http://127.0.0.1:8501. The API runs on http://127.0.0.1:8600.
+
+The default local demo enables clearly labelled synthetic SMART-heuristic scores. They are not trained-model predictions and do not execute operational actions. Disable this mode with:
+
+```bash
+make HPE_ENABLE_SYNTHETIC_SCORING=0
+```
+
+The React operator console remains available explicitly with `make web-demo`; it is no longer the default launch target. See [the Streamlit interface guide](docs/streamlit_interface.md) for pages, configuration and data boundaries.
 
 ## What is included
 
@@ -31,6 +35,8 @@ and open http://127.0.0.1:5173/operations
 - `data/tmp/demo_q3/daily_scores/`: the daily scores and SMART counters for each day.
 - `frozen_runs/stack_chrono_h30_seed0/`: the frozen model.
 
-## Drive log intake
+## Daily drive-log intake
 
-Scoring an uploaded recorded day on Drive log intake also needs `data/gold/features/part.parquet`, which is not in this repo because it is about 5.7 GB. Without it, the console still shows the recorded quarter, and an uploaded file is accepted and shown but not scored.
+The Streamlit intake page accepts one daily Backblaze-format CSV, validates it, and stores an immutable date partition separately from the Q3 replay. The default local launch enables deterministic SMART-heuristic demo scores; these are explicitly labelled as simulation-only, not trained-model predictions, and no operational actions are executed.
+
+Frozen-model scoring requires the matching prepared feature history and model/reference artifacts. See [the Streamlit interface guide](docs/streamlit_interface.md) for details.
