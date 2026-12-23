@@ -1,0 +1,25 @@
+name: Daily scoring readiness checks
+
+on:
+  push:
+    branches:
+      - fix/reconcile-scoring-readiness
+  pull_request:
+    branches:
+      - feature/daily-upload-pipeline
+
+jobs:
+  scoring-readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - name: Install project and test dependencies
+        run: uv sync --extra dev --frozen
+      - name: Test scoring readiness and immutable daily history
+        run: uv run pytest -q tests/test_daily_scoring_plan.py tests/test_daily_history.py
+      - name: Check whitespace errors
+        run: git diff --check

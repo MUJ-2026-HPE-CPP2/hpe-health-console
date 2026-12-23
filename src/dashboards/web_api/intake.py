@@ -222,32 +222,165 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
 
 
 def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[str, Any]:
+    """Fail closed unless the uploaded date is scoreable by the exact frozen stack.
+
+    The synthetic demo override is deliberately separate from the trained-model
+    readiness checks and always carries an explicit simulation-only mode.
+    """
     if os.environ.get("HPE_ENABLE_SYNTHETIC_SCORING") == "1":
         return {
             "status": "ready",
             "mode": "synthetic_demo",
             "reason": "Synthetic demonstration scoring enabled; not a trained-model prediction.",
         }
+
     if prior < need:
         return {
             "status": "not_scored",
             "reason": f"Scoring needs the prior {need} days of daily history; "
             f"{prior} of {need} are on disk.",
         }
-    gold = Path("data/gold/features/part.parquet")
-    model = Path("frozen_runs/stack_chrono_h30_seed0")
     if not recorded:
         return {
             "status": "not_scored",
-            "reason": "The file is not a recorded Backblaze day already prepared on disk, "
-            f"so it is not scored here. Scoring needs the prior {need} days and the feature build.",
+            "reason": "The uploaded date is not a recorded Backblaze day with prepared "
+            "frozen-model features.",
         }
-    if not gold.exists() or not model.exists():
+
+    config_paths = {
+        "features.yaml": Path("configs/features.yaml"),
+        "data.yaml": Path("configs/data.yaml"),
+        "model.yaml": Path("configs/model.yaml"),
+    }
+    try:
+        configs = {
+            name: yaml.safe_load(path.read_text()) for name, path in config_paths.items()
+        }
+        if any(not isinstance(value, dict) for value in configs.values()):
+            raise ValueError("configuration file is not a YAML mapping")
+        feature_version = int(configs["features.yaml"]["version"])
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
         return {
             "status": "not_scored",
-            "reason": "The prepared feature history or the frozen model is not on disk.",
+            "reason": f"Scoring configuration is missing or invalid: {exc}",
         }
-    return {"status": "ready", "reason": None}
+
+    gold = Path("data/gold/features/part.parquet")
+    reference_dir = Path(f"data/gold/feature_reference/v{feature_version}")
+    manifest_path = reference_dir / "manifest.json"
+    if not gold.is_file() or not manifest_path.is_file():
+        return {
+            "status": "not_scored",
+            "reason": "Prepared gold features or the matching feature-reference manifest "
+            "are missing.",
+        }
+
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        return {
+            "status": "not_scored",
+            "reason": f"Feature-reference manifest cannot be read: {exc}",
+        }
+    if not isinstance(manifest, dict) or manifest.get("feature_version") != feature_version:
+        return {
+            "status": "not_scored",
+            "reason": "Feature-reference manifest version does not match configs/features.yaml.",
+        }
+
+    # The reference is valid only for the exact configs used to create it.
+    hashes = (
+        manifest.get("config_sha256")
+        or manifest.get("config_sha256s")
+        or manifest.get("config_hashes")
+    )
+    if not isinstance(hashes, dict):
+        return {
+            "status": "not_scored",
+            "reason": "Feature-reference manifest has no configuration SHA-256 map.",
+        }
+    for name, path in config_paths.items():
+        expected_hash = hashes.get(name) or hashes.get(f"configs/{name}")
+        if expected_hash != _sha256(path):
+            return {
+                "status": "not_scored",
+                "reason": f"Feature-reference configuration hash mismatch for configs/{name}.",
+            }
+
+    from src.preprocess.smart_mapping import CANONICAL_ATTRIBUTE_NAMES
+
+    canonical_attributes = sorted(set(CANONICAL_ATTRIBUTE_NAMES.values()))
+    manifest_attributes = manifest.get("canonical_attribute_names")
+    if (
+        not isinstance(manifest_attributes, list)
+        or sorted(str(x) for x in manifest_attributes) != sorted(str(x) for x in canonical_attributes)
+    ):
+        return {
+            "status": "not_scored",
+            "reason": "Feature-reference canonical attribute names do not match the feature config.",
+        }
+    model_columns = manifest.get("model_feature_columns")
+    if not isinstance(model_columns, list) or not model_columns or not all(
+        isinstance(column, str) and column for column in model_columns
+    ):
+        return {
+            "status": "not_scored",
+            "reason": "Feature-reference manifest has no valid model feature column list.",
+        }
+
+    reference_artifacts = (
+        "expected_by_model.parquet",
+        "model_family_zscore_stats.parquet",
+        "drive_metadata.parquet",
+    )
+    missing_reference = [
+        name for name in reference_artifacts if not (reference_dir / name).is_file()
+    ]
+    if missing_reference:
+        return {
+            "status": "not_scored",
+            "reason": "Feature-reference artifacts are incomplete: "
+            + ", ".join(missing_reference),
+        }
+
+    model_dir = Path("frozen_runs/stack_chrono_h30_seed0")
+    required_model_files = (
+        "stack.json",
+        "references.npz",
+        "stage1/MLmodel",
+        "stage1/model.skops",
+        "stage2_lightgbm/MLmodel",
+        "stage2_lightgbm/model.skops",
+        "stage2_cox/cox.json",
+        "stage2_cox/cox_meta.json",
+    )
+    missing_model = [
+        name for name in required_model_files if not (model_dir / name).is_file()
+    ]
+    if missing_model:
+        return {
+            "status": "not_scored",
+            "reason": "Frozen model assets are incomplete: " + ", ".join(missing_model),
+        }
+    try:
+        stack = json.loads((model_dir / "stack.json").read_text())
+        members = stack.get("members", {})
+        weights = stack.get("weights", {})
+        if not isinstance(members, dict) or not {"lightgbm", "cox"}.issubset(members):
+            raise ValueError("stack.json must declare lightgbm and cox members")
+        if not isinstance(weights, dict) or not {"lightgbm", "cox"}.issubset(weights):
+            raise ValueError("stack.json must declare lightgbm and cox weights")
+        if any(float(weights[name]) <= 0 for name in ("lightgbm", "cox")):
+            raise ValueError("stack.json member weights must be positive")
+        json.loads((model_dir / "stage2_cox/cox.json").read_text())
+        json.loads((model_dir / "stage2_cox/cox_meta.json").read_text())
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        return {
+            "status": "not_scored",
+            "reason": f"Frozen model metadata is invalid: {exc}",
+        }
+
+    return {"status": "ready", "mode": "frozen_model", "reason": None}
 
 
 def score_import(iid: str, svc: Any) -> dict[str, Any]:
