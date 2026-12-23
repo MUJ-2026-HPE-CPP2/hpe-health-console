@@ -121,7 +121,7 @@ with st.sidebar:
     st.divider()
     st.caption("SETUP")
     st.markdown("Daily CSV intake")
-    st.caption("Simulation only · No hardware control")
+    st.caption("No hardware control · daily uploads are separate from replay")
 
 meta = get_meta()
 if meta is None:
@@ -180,9 +180,7 @@ if page == "Operations":
                 a = approvals[0]
                 st.markdown(f"""<div class="approval"><b>{a.get('drive_id','—')}</b><br><span class="muted">{a.get('site') or '—'} · {a.get('model') or '—'}</span><hr><div style="display:flex;justify-content:space-between"><span class="muted">Failure risk</span><b>{fmt(a.get('risk'))}</b></div><div style="display:flex;justify-content:space-between"><span class="muted">Action</span><b>{a.get('action','—')}</b></div><div style="display:flex;justify-content:space-between"><span class="muted">Hold reason</span><b>{a.get('hold_reason') or '—'}</b></div></div>""", unsafe_allow_html=True)
                 st.caption(f"{max(0, len(approvals)-1)} more approval(s) in queue")
-                if st.button("Review approvals", type="primary", use_container_width=True):
-                    st.session_state.page_jump = "Approvals"
-                    st.rerun()
+                st.caption("Recorded replay is read-only; approval decisions are not available in this view.")
             else:
                 st.success("No pending approvals")
         with st.container(border=True):
@@ -327,4 +325,4 @@ elif page == "Drive log intake":
     else:
         st.info("No daily CSV uploads have been recorded yet.")
 
-st.markdown('<div style="padding-top:14px;color:#87908c;font-size:11px;border-top:1px solid #e2e7e4">HPE Drive Health · Q3 2026 recorded replay + daily CSV intake · Simulation only · No hardware commands are sent.</div>', unsafe_allow_html=True)
+st.markdown('<div style="padding-top:14px;color:#87908c;font-size:11px;border-top:1px solid #e2e7e4">HPE Drive Health · Q3 2026 replay + daily CSV intake · Synthetic scores are labelled · No hardware commands are sent.</div>', unsafe_allow_html=True)
