@@ -631,11 +631,13 @@ function DriveLogs({
   meta,
   openDrive,
   initial,
+  source,
 }: {
   date: string;
   meta: Meta;
   openDrive: (id: string) => void;
   initial: URLSearchParams;
+  source: "q3_replay" | "daily_upload";
 }) {
   const [q, setQ] = useState(initial.get("q") || "");
   const [site, setSite] = useState(initial.get("site") || "");
@@ -648,13 +650,13 @@ function DriveLogs({
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
-      ops.logs(date, { q, site, risk, sort, page, size }).then((d) => live && setData(d));
+      (source === "daily_upload" ? dailyOps.logs(date, { q, site, page, size }).then((d) => ({ total: d.total, rows: d.rows.map((r) => ({ drive_id: String(r.drive_id ?? ""), site: (r.datacenter as string | null) ?? null, model: (r.drive_model as string | null) ?? null, risk: (r.p_fail as number | null) ?? null, reallocated_sectors: (r.smart_5_raw as number | null) ?? null, pending_sectors: (r.smart_197_raw as number | null) ?? null, offline_uncorrectable: (r.smart_198_raw as number | null) ?? null, reported_uncorrectable: (r.smart_187_raw as number | null) ?? null, power_on_hours: (r.smart_9_raw as number | null) ?? null })) })) : ops.logs(date, { q, site, risk, sort, page, size })).then((d) => live && setData(d));
     }, 150);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [date, q, site, risk, sort, page]);
+  }, [date, q, site, risk, sort, page, source]);
   const sites = meta.sites.filter((s) => s !== "unplaced").concat(meta.sites.includes("unplaced") ? ["unplaced"] : []);
   return (
     <>
