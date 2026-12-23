@@ -162,6 +162,8 @@ if page == "Operations":
     if daily_source:
         st.warning(day.get("scoring_notice") or "SIMULATION ONLY — illustrative scores and recommendations; no operational actions are executed.")
         st.caption(f"Feature window: {day.get('feature_window', {}).get('days', 30)} days · prior uploaded history available: {day.get('feature_window', {}).get('prior_history_days_available', 0)} distinct days")
+        if day.get("scoring_status") == "running" and st.button("Refresh daily simulation results"):
+            st.rerun()
     st.markdown(f'<div style="display:flex;justify-content:space-between;align-items:center"><h1>Operations</h1><span class="muted">{date.fromisoformat(selected).strftime("%A, %-d %B %Y")}</span></div>', unsafe_allow_html=True)
     cols = st.columns(5)
     cards = [
