@@ -146,7 +146,7 @@ export default function OperatorApp() {
     ? day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length
     : 0;
 
-  const idx = meta && date ? meta.dates.indexOf(date) : -1;
+  const idx = source === "daily_upload" ? dailyDates.findIndex((d) => d.date === date) : (meta && date ? meta.dates.indexOf(date) : -1);
 
   return (
     <div className="ops">
@@ -165,7 +165,7 @@ export default function OperatorApp() {
               <button
                 aria-label="Previous day"
                 disabled={idx <= 0}
-                onClick={() => changeDate(meta.dates[idx - 1])}
+                onClick={() => changeDate(source === "daily_upload" ? dailyDates[idx - 1].date : meta.dates[idx - 1])}
               >
                 ‹
               </button>
@@ -175,17 +175,17 @@ export default function OperatorApp() {
                   type="date"
                   aria-label="Day"
                   value={date}
-                  min={meta.dates[0]}
-                  max={meta.dates[meta.dates.length - 1]}
+                  min={source === "daily_upload" ? dailyDates[0]?.date : meta.dates[0]}
+                  max={source === "daily_upload" ? dailyDates[dailyDates.length - 1]?.date : meta.dates[meta.dates.length - 1]}
                   onChange={(e) => {
-                    if (meta.dates.includes(e.target.value)) changeDate(e.target.value);
+                    if (source === "daily_upload" ? dailyDates.some((d) => d.date === e.target.value) : meta.dates.includes(e.target.value)) changeDate(e.target.value);
                   }}
                 />
               </label>
               <button
                 aria-label="Next day"
                 disabled={idx < 0 || idx >= meta.dates.length - 1}
-                onClick={() => changeDate(meta.dates[idx + 1])}
+                onClick={() => changeDate(source === "daily_upload" ? dailyDates[idx + 1].date : meta.dates[idx + 1])}
               >
                 ›
               </button>
