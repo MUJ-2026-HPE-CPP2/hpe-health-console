@@ -1046,7 +1046,7 @@ function Intake({ navigate }: { navigate: Nav }) {
     intakeApi
       .list()
       .then((l) => {
-        const last = l.find((r) => r.accepted && r.recorded_backblaze_day);
+        const last = l.find((r) => r.accepted);
         if (last?.id) return intakeApi.get(last.id).then(setRes);
         return undefined;
       })
