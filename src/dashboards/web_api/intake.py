@@ -398,25 +398,6 @@ def _score_synthetic_demo(
     }
 
 
-def _score_with_history(day: dt.date, folder: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Score the day with the frozen scorer from the prepared gold features on disk. Those
-    features are built by the existing pipeline from each drive's prior daily history."""
-    from src.agent.fleet import score_snapshot
-    from src.models.stacking import load_stacked_two_stage
-
-    gold = (
-        pl.scan_parquet("data/gold/features/part.parquet").filter(pl.col("date") == day).collect()
-    )
-    model = load_stacked_two_stage(Path("frozen_runs/stack_chrono_h30_seed0"))
-    scored = score_snapshot(gold, model).select("drive_id", "date", "p_fail")
-    info: dict[str, Any] = {
-        "scorer": "frozen_runs/stack_chrono_h30_seed0",
-        "features": "prepared gold features on disk (built from prior daily history)",
-        "feature_rows": gold.height,
-    }
-    return scored, info
-
-
 def _summarize(
     scored: pl.DataFrame, info: dict[str, Any], day: dt.date, res: dict[str, Any], svc: Any
 ) -> dict[str, Any]:
