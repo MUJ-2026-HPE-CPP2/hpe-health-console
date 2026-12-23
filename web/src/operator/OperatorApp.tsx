@@ -816,12 +816,12 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
   );
 }
 
-function History({ selected, navigate, meta }: { selected: string; navigate: Nav; meta: Meta }) {
+function History({ selected, navigate, meta, source }: { selected: string; navigate: Nav; meta: Meta; source: "q3_replay" | "daily_upload" }) {
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [qs, setQs] = useState<Record<string, number> | null>(null);
   useEffect(() => {
-    ops.history().then((h) => {
-      setDays(h.days);
+    Promise.all([ops.history(), dailyOps.history().catch(() => ({ days: [] as any[] }))]).then(([h, daily]) => {
+      setDays([...h.days, ...daily.days.map((d) => ({ ...d, failures: 0, prevented: 0 }))].sort((a, b) => b.date.localeCompare(a.date)));
       setQs(h.quarter_summary);
     });
   }, []);
@@ -873,7 +873,7 @@ function History({ selected, navigate, meta }: { selected: string; navigate: Nav
               <tr
                 key={d.date}
                 className={`clickable${d.date === selected ? " selected" : ""}`}
-                onClick={() => navigate("/operations", d.date)}
+                onClick={() => navigate("/operations", d.date, { source: (d as any).source === "daily_upload" ? "daily_upload" : "q3_replay" })}
               >
                 <td className="strong">{longDate(d.date)}</td>
                 <td className="r num">{fmt(d.drive_logs)}</td>
