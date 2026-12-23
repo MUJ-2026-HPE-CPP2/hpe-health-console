@@ -282,7 +282,10 @@ def _score_job(iid: str, svc: Any) -> None:
             )
             summary["agent"] = {
                 "status": "simulation_only",
-                "reason": "Operational agent execution is disabled for synthetic scores.",
+                "decision_policy": "Deterministic SMART risk bands",
+                "approval_required_for": ["Stop writes", "Move data", "Retire drive"],
+                "execution_enabled": False,
+                "reason": "Recommendations and approvals are illustrative only; no operational action is executed.",
             }
         res["scoring"] = {"status": "done", "mode": mode, **summary}
     except Exception as e:
