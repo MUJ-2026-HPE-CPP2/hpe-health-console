@@ -37,18 +37,20 @@ make HPE_ENABLE_SYNTHETIC_SCORING=0
 
 ## Pages
 
-- **Operations:** recorded Q3 replay KPIs, action queue, site risk and outcomes.
-- **Drive logs:** searchable and filterable recorded drive logs.
-- **Actions:** read-only actions recorded in the Q3 replay.
-- **Sites:** site-level replay summary.
-- **History:** date-wise replay history and trends.
-- **Drive log intake:** upload a single-day CSV, inspect validation and immutable history, request scoring, and inspect per-drive scores.
+- **Operations:** recorded Q3 replay KPIs or daily-upload simulation KPIs, recommendations, and site risk.
+- **Drive logs:** searchable and filterable recorded replay logs or daily-upload rows with simulated risk and recommendation fields.
+- **Actions:** read-only Q3 actions or simulated daily recommendations.
+- **Approvals:** read-only Q3 approval records or illustrative approval-required daily recommendations.
+- **Sites:** site-level replay summary or daily-upload simulation summary.
+- **History:** combined date list for Q3 replay and separate daily uploads.
+- **Drive log intake:** upload a single-day CSV, inspect validation and immutable history, run simulation scoring, and inspect per-drive results.
 
 ## Data and safety boundaries
 
 - Daily uploads are stored separately under `data/intake/` and `data/drive_history/`.
-- Uploaded dates are shown in the intake workspace. They are not appended to the Q3 replay date axis because replay KPIs, events and drive indexes are tied to the recorded bundle.
-- The default local demo enables deterministic SMART-heuristic scoring. The UI labels these results as **simulation-only**; they are not trained-model predictions and do not execute operational actions.
-- Set `HPE_ENABLE_SYNTHETIC_SCORING=0` to disable the synthetic demo path.
-- Frozen-model scoring still depends on the prepared feature history and matching model/reference assets described by the backend.
-- The Q3 replay is read-only. No command is sent to physical drives.
+- Uploaded dates are surfaced in the operator date selector through separate daily API routes. They are never appended to the Q3 replay date axis because replay KPIs, events and drive indexes are tied to the recorded bundle.
+- The simulation scorer blends current SMART counters with per-drive SMART means from available uploads in the preceding 30-day window. It records how many distinct prior upload dates were available; it does not claim missing history exists.
+- The deterministic SMART heuristic produces **simulation-only** scores and illustrative Watch, Stop writes, Move data, and Retire drive recommendations. Stop writes, Move data and Retire drive are marked as requiring simulated approval.
+- No trained model is invoked, approval does not execute anything, and no operational action or hardware command is sent.
+- Set `HPE_ENABLE_SYNTHETIC_SCORING=0` to disable simulation scoring; the application will not fall back to frozen-model scoring.
+- The Q3 replay remains read-only and separate from daily uploads.
