@@ -307,11 +307,9 @@ def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[st
                 "reason": f"Feature-reference configuration hash mismatch for configs/{name}.",
             }
 
-    feature_config = configs["features.yaml"]
-    canonical_attributes = (
-        list(feature_config.get("priority_smart_attributes", []))
-        + list(feature_config.get("secondary_smart_attributes", []))
-    )
+    from src.preprocess.smart_mapping import CANONICAL_ATTRIBUTE_NAMES
+
+    canonical_attributes = sorted(set(CANONICAL_ATTRIBUTE_NAMES.values()))
     manifest_attributes = manifest.get("canonical_attribute_names")
     if (
         not isinstance(manifest_attributes, list)
