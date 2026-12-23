@@ -154,13 +154,6 @@ sites = day.get("sites", [])
 
 if page == "Operations":
     st.markdown(f'<div style="display:flex;justify-content:space-between;align-items:center"><h1>Operations</h1><span class="muted">{date.fromisoformat(selected).strftime("%A, %-d %B %Y")}</span></div>', unsafe_allow_html=True)
-    if day.get("source") == "daily_upload":
-        if day.get("scoring_status") == "done":
-            st.success("Daily upload scored with the frozen model. Agent actions are simulated; no hardware is controlled.")
-        elif day.get("scoring_status") in ("not_scored", "failed"):
-            st.warning("This upload is saved and visible, but has not produced model scores yet: " + str(day.get("scoring_reason") or "Open Drive log intake to review scoring readiness and run scoring."))
-        else:
-            st.info("This is a daily CSV upload, not a live drive connection.")
     cols = st.columns(5)
     cards = [
         ("Drive logs", k.get("drive_logs"), "Received today", False),
@@ -230,14 +223,10 @@ elif page == "Actions":
     st.title("Actions")
     st.caption("Recorded actions for the selected replay date.")
     table(queue, ["drive_id", "site", "model", "risk", "action", "status", "hold_reason"], 650)
-    if day.get("source") == "daily_upload" and day.get("scoring_status") != "done":
-        st.warning("No model-generated action queue is available until scoring completes.")
 
 elif page == "Sites":
     st.title("Sites")
     table(sites, ["site", "at_risk", "drive_logs", "share"], 600)
-    if day.get("source") == "daily_upload" and day.get("scoring_status") != "done":
-        st.info("Site drive counts are available from intake; risk counts require successful scoring.")
     if sites:
         frame = pd.DataFrame(sites).sort_values("at_risk", ascending=False)
         st.bar_chart(frame.set_index("site")[["at_risk"]], height=260)
@@ -254,7 +243,7 @@ elif page == "History":
 
 elif page == "Drive log intake":
     st.title("Drive log intake")
-    st.caption("Upload one daily Backblaze-format CSV. The original Q3 replay remains unchanged; actions are simulated only.")
+    st.caption("Upload one daily Backblaze-format CSV. It is stored separately from the read-only Q3 replay; synthetic scores never trigger operational actions.")
     uploaded = st.file_uploader("Daily drive-log CSV", type=["csv"], accept_multiple_files=False)
     if uploaded is not None and st.button("Validate and save daily CSV", type="primary"):
         with st.spinner("Validating and recording upload…"):
@@ -297,12 +286,19 @@ elif page == "Drive log intake":
                 st.markdown("**Selected upload details**")
                 st.json({key: detail.get(key) for key in ["date", "accepted", "drive_logs", "history", "scoring", "warnings", "errors"] if key in detail})
                 score_status = (detail.get("scoring") or {}).get("status")
-                if detail.get("accepted") and score_status not in ("done", "running"):
+                if detail.get("accepted") and score_status == "ready":
                     if st.button("Run scoring", type="primary"):
                         result = api(f"/api/intake/{quote(iid)}/score", "POST")
-                        if result is not None: st.success("Scoring requested. Refresh this page to see progress."); st.rerun()
+                        if result is not None:
+                            st.success("Scoring started. Refresh the page to see progress.")
+                            st.rerun()
+                elif score_status == "not_scored":
+                    st.info((detail.get("scoring") or {}).get("reason") or "Scoring prerequisites are not available.")
+                elif score_status == "failed":
+                    st.error((detail.get("scoring") or {}).get("reason") or "Scoring failed. Review the backend logs.")
                 if score_status == "running":
-                    st.info("Scoring is running. Refresh the page to update its status.")
+                    if st.button("Refresh scoring status"):
+                        st.rerun()
                 if score_status == "done":
                     scoring = detail.get("scoring") or {}
                     if scoring.get("simulation_only"):
