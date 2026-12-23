@@ -355,11 +355,15 @@ def _score_synthetic_demo(
                 feature = current * 0.7 + prior * 0.3
             else:
                 feature = current
-            terms.append(feature / scale * weight)
+            feature_name = f"{name}_simulation_feature"
+            frame = frame.with_columns(feature.alias(feature_name))
+            terms.append(pl.col(feature_name) / scale * weight)
             total_weight += weight
             used.append(name)
     if not terms:
         raise ValueError("No supported SMART counters found in the uploaded file.")
+    features_path = Path(res["mapped_file"]).parent / "simulation_features.parquet"
+    frame.write_parquet(features_path, compression="zstd")
     risk = (pl.sum_horizontal(terms) / total_weight + 0.01).clip(0.0, 0.99)
     scored = frame.select(
         pl.col("drive_id"),
@@ -384,6 +388,8 @@ def _score_synthetic_demo(
         "feature_window_days": 30,
         "prior_history_days_available": prior_days,
         "feature_rows": scored.height,
+        "features_file": str(features_path),
+        "simulation_feature_columns": [f"{name}_simulation_feature" for name in used],
         "smart_columns_used": used,
         "watch_line": 0.20,
         "simulation_only": True,
