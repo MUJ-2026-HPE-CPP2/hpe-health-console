@@ -284,9 +284,9 @@ def _score_job(iid: str, svc: Any) -> None:
                 "status": "simulation_only",
                 "reason": "Operational agent execution is disabled for synthetic scores.",
             }
-        res["scoring"] = {"status": "done", **summary}
+        res["scoring"] = {"status": "done", "mode": mode, **summary}
     except Exception as e:
-        res["scoring"] = {"status": "failed", "reason": f"Scoring did not finish: {e}"}
+        res["scoring"] = {"status": "failed", "mode": mode, "reason": f"Scoring did not finish: {e}"}
     (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
     _jobs[iid] = {"status": res["scoring"]["status"]}
 
