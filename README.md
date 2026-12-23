@@ -39,4 +39,4 @@ The React operator console remains available explicitly with `make web-demo`; it
 
 The Streamlit intake page accepts one daily Backblaze-format CSV, validates it, and stores an immutable date partition separately from the Q3 replay. With simulation scoring enabled, it builds current/prior-30-day SMART summary features where history is available, creates deterministic heuristic scores, and generates simulated Watch, Stop writes, Move data, and Retire drive recommendations with illustrative approval requirements. Daily-upload dates appear in Operations, Drive logs, Actions, Approvals, Sites, and History without being appended to the Q3 replay. All scores and recommendations are explicitly simulation-only; no trained model is invoked and no operational action or hardware command is executed.
 
-Frozen-model scoring requires the matching prepared feature history and model/reference artifacts. See [the Streamlit interface guide](docs/streamlit_interface.md) for details.
+See [the Streamlit interface guide](docs/streamlit_interface.md) for the daily simulation workflow and data boundaries.
