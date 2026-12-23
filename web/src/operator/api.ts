@@ -195,3 +195,84 @@ export const intakeApi = {
       `/api/intake/${id}/logs?page=${page}&size=${size}`,
     ),
 };
+
+
+export type DailyDate = { date: string; upload_id: string; filename?: string; scoring_status?: string };
+export type DailyHistoryDay = HistoryDay & { source: "daily_upload"; scoring_status: string; simulation_only: true };
+export type DailyDayData = {
+  date: string;
+  source: "daily_upload";
+  simulation_only: true;
+  scoring_status: string;
+  scoring_notice: string;
+  kpis: Record<string, number>;
+  queue: Array<Record<string, unknown>>;
+  approvals: Array<Record<string, unknown>>;
+  sites: SiteRow[];
+  drive_logs_sample: Array<Record<string, unknown>>;
+  outcomes: Record<string, unknown>;
+  feature_window: { days: number; prior_history_days_available: number };
+};
+export const dailyOps = {
+  dates: () => get<DailyDate[]>("/api/daily/dates"),
+  day: (d: string) => get<DailyDayData>(`/api/daily/day/${encodeURIComponent(d)}`),
+  logs: (d: string, p: Record<string, string | number>) =>
+    get<{ total: number; page: number; size: number; rows: Record<string, unknown>[]; scored: boolean }>(
+      `/api/daily/logs/${encodeURIComponent(d)}?${new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))}`,
+    ),
+  history: () => get<{ days: DailyHistoryDay[] }>("/api/daily/history"),
+};
+
+export function adaptDailyDay(d: DailyDayData): DayData {
+  const queue: QueueRow[] = d.queue.map((r) => {
+    const action = String(r.action ?? "No action");
+    const kind = action === "Watch" ? "warn" : action === "Stop writes" ? "cordon" : action === "Move data" ? "migrate" : action === "Retire drive" ? "drain" : "review_requested";
+    return {
+      drive_id: String(r.drive_id ?? ""),
+      site: (r.site as string | null) ?? null,
+      model: (r.model as string | null) ?? null,
+      risk: (r.risk as number | null) ?? null,
+      kind,
+      action,
+      status: String(r.status ?? "Simulation only — not executed"),
+      hold_reason: (r.hold_reason as string | null) ?? null,
+      requested: null,
+    };
+  });
+  const approvals: QueueRow[] = d.approvals.map((r) => {
+    const row = queue.find((q) => q.drive_id === r.drive_id);
+    return row ?? {
+      drive_id: String(r.drive_id ?? ""), site: (r.site as string | null) ?? null,
+      model: (r.model as string | null) ?? null, risk: (r.risk as number | null) ?? null,
+      kind: "review_requested", action: String(r.action ?? "Approval required"),
+      status: String(r.status ?? "Pending (simulation)"),
+      hold_reason: (r.hold_reason as string | null) ?? "Simulation only", requested: null,
+    };
+  });
+  return {
+    index: 0, date: d.date,
+    kpis: {
+      drive_logs: Number(d.kpis.drive_logs ?? 0),
+      healthy: Number(d.kpis.healthy ?? 0),
+      at_risk: Number(d.kpis.at_risk ?? 0),
+      actions: Number(d.kpis.actions ?? 0),
+      watch: Number(d.kpis.watch ?? 0),
+      stop_writes: 0, move_data: 0, retire: 0,
+      protective: Number(d.kpis.protective ?? 0),
+      pending_approval: Number(d.kpis.pending_approval ?? 0),
+      queued_tomorrow: 0,
+    },
+    approvals, sites: d.sites, queue,
+    drive_logs_sample: d.drive_logs_sample.map((r) => ({
+      drive_id: String(r.drive_id ?? ""),
+      site: (r.site as string | null) ?? null,
+      model: (r.model as string | null) ?? null,
+      risk: (r.risk as number | null) ?? null,
+      reallocated_sectors: (r.reallocated_sectors as number | null) ?? null,
+      pending_sectors: (r.pending_sectors as number | null) ?? null,
+      offline_uncorrectable: null, reported_uncorrectable: null, power_on_hours: null,
+    })),
+    outcomes: { failures: 0, prevented: 0, no_warning: 0, late_failures: 0, warned_failures: 0, false_alarms: 0 },
+    scores_available: d.scoring_status === "done",
+  };
+}
