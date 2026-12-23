@@ -293,6 +293,10 @@ elif page == "Drive log intake":
             if result.get("warnings"):
                 for w in result["warnings"]: st.warning(w)
             st.json({key: result.get(key) for key in ["date", "rows_in_file", "drives", "models", "history", "scoring", "site_breakdown"] if key in result})
+            if result.get("accepted") and result.get("date"):
+                st.session_state.selected_day = result["date"]
+                st.info("Daily date added to the operator date selector. The scoring job may still be finishing; refresh the page after a moment if it is marked running.")
+                st.rerun()
     st.divider()
     imports = api("/api/intake") or []
     st.subheader("Upload history")
