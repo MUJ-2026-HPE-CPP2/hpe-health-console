@@ -238,7 +238,7 @@ export default function OperatorApp() {
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
           {!error && day && date && meta && route.page === "logs" && (
-            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} />
+            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} source={source} />
           )}
           {!error && day && date && route.page === "actions" && (
             <Actions day={day} openDrive={openDrive} decisions={decisions} />
@@ -250,7 +250,7 @@ export default function OperatorApp() {
             <Sites day={day} navigate={navigate} openDrive={openDrive} />
           )}
           {!error && day && date && meta && route.page === "history" && (
-            <History selected={date} navigate={navigate} meta={meta} />
+            <History selected={date} navigate={navigate} meta={meta} source={source} />
           )}
           {!error && date && route.page === "drive" && route.drive && (
             <DrivePage id={route.drive} date={date} navigate={navigate} decisions={decisions} decide={decide} />
