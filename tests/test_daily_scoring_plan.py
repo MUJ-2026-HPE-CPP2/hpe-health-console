@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import yaml
@@ -19,7 +20,7 @@ class DailyScoringPlanTests(unittest.TestCase):
         os.chdir(self.temp_dir.name)
         self.addCleanup(self._restore_cwd)
         self.addCleanup(self.temp_dir.cleanup)
-        self.env = unittest.mock.patch.dict(os.environ, {}, clear=True)
+        self.env = mock.patch.dict(os.environ, {}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
 
