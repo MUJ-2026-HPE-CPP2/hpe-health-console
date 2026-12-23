@@ -4,23 +4,27 @@ This is the operator console for the HPE disk-failure project. It replays record
 
 ## Run
 
-Install the Python environment once with `uv sync`, and make sure Node and npm are installed for the frontend build.
+Streamlit is the default interactive user interface. Install the Python environment once:
 
-Backend, which also serves the frontend:
-
-```
-make web-demo SCORES=data/tmp/demo_q3/daily_scores
+```bash
+uv sync
 ```
 
-The first run builds the frontend into `web/dist`. Then open http://127.0.0.1:8600/operations
+Launch both the API and Streamlit with:
 
-Frontend on its own: start the backend first, then
-
-```
-cd web && npm run dev
+```bash
+make
 ```
 
-and open http://127.0.0.1:5173/operations
+Open http://127.0.0.1:8501. The API runs on http://127.0.0.1:8600.
+
+The default local demo enables clearly labelled synthetic SMART-heuristic scores. They are not trained-model predictions and do not execute operational actions. Disable this mode with:
+
+```bash
+make HPE_ENABLE_SYNTHETIC_SCORING=0
+```
+
+The React operator console remains available explicitly with `make web-demo`; it is no longer the default launch target. See [the Streamlit interface guide](docs/streamlit_interface.md) for pages, configuration and data boundaries.
 
 ## What is included
 
