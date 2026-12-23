@@ -80,6 +80,69 @@ class DailySimulationTests(unittest.TestCase):
         saved_features = pl.read_parquet(info["features_file"])
         self.assertIn("smart_5_raw_simulation_feature", saved_features.columns)
 
+    def test_daily_console_exposes_all_simulated_actions_and_approvals(self) -> None:
+        day = "2026-12-01"
+        root = Path(self.temp_dir.name) / "intake"
+        folder = root / "upload-1"
+        folder.mkdir(parents=True)
+        pl.DataFrame(
+            {
+                "drive_id": ["WATCH", "STOP", "MOVE", "RETIRE", "HEALTHY"],
+                "drive_model": ["M"] * 5,
+                "datacenter": ["site-a"] * 5,
+                "smart_5_raw": [1, 2, 3, 4, 0],
+                "smart_197_raw": [0, 1, 2, 3, 0],
+            }
+        ).write_parquet(folder / "logs.parquet")
+        pl.DataFrame(
+            {
+                "drive_id": ["WATCH", "STOP", "MOVE", "RETIRE", "HEALTHY"],
+                "p_fail": [0.30, 0.40, 0.60, 0.80, 0.05],
+                "action": ["Watch", "Stop writes", "Move data", "Retire drive", "No action"],
+                "approval_required": [False, True, True, True, False],
+                "approval_status": ["Not required", "Pending (simulation)", "Pending (simulation)", "Pending (simulation)", "Not required"],
+            }
+        ).write_parquet(folder / "scores.parquet")
+        result = {
+            "id": "upload-1",
+            "accepted": True,
+            "drive_logs": 5,
+            "scoring": {
+                "status": "done",
+                "simulation_only": True,
+                "scoring_notice": "SIMULATION ONLY",
+                "actions": 4,
+                "watch": 1,
+                "protective": 3,
+                "pending_approval": 3,
+                "healthy_scored": 1,
+                "at_risk": 4,
+                "scored_drives": 5,
+                "feature_window_days": 30,
+                "prior_history_days_available": 2,
+            },
+        }
+        with (
+            mock.patch.object(intake, "INTAKE_ROOT", root),
+            mock.patch.object(intake, "daily_console_dates", return_value=[{"date": day, "upload_id": "upload-1"}]),
+            mock.patch.object(intake, "get", return_value=result),
+            mock.patch.object(intake, "site_breakdown", return_value=[{"site": "site-a", "drive_logs": 5, "at_risk": 4}]),
+        ):
+            console = intake.daily_console_day(day)
+
+        self.assertIsNotNone(console)
+        self.assertEqual(console["source"], "daily_upload")
+        self.assertTrue(console["simulation_only"])
+        self.assertEqual(console["kpis"]["drive_logs"], 5)
+        self.assertEqual(len(console["queue"]), 4)
+        self.assertEqual(len(console["approvals"]), 3)
+        self.assertEqual(
+            {row["action"] for row in console["approvals"]},
+            {"Stop writes", "Move data", "Retire drive"},
+        )
+        self.assertEqual(console["drive_logs_sample"][0]["execution_status"], "Not executed")
+        self.assertEqual(console["feature_window"]["prior_history_days_available"], 2)
+
     def test_stop_writes_band_requires_simulated_approval(self) -> None:
         result = pl.DataFrame({"p_fail": [0.40]}).with_columns(
             intake._simulation_decision_expr().alias("action")
