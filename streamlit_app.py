@@ -331,7 +331,7 @@ elif page == "Drive log intake":
                     if scoring.get("simulation_only"):
                         st.warning(scoring.get("scoring_notice") or "SIMULATION ONLY: these are heuristic demonstration scores, not trained-model predictions. No operational actions were executed.")
                     else:
-                        st.success("Scoring completed with the configured frozen-model pipeline.")
+                        st.error("This result is not marked simulation-only and is excluded from daily operator views.")
                     metric_cols = st.columns(4)
                     for col, label, key in [
                         (metric_cols[0], "Imported drives", "imported_drives"),
