@@ -1292,11 +1292,11 @@ function Intake({ navigate }: { navigate: Nav }) {
                       </div>
                     </div>
                     <p className="ink-small">
-                      Frozen model, using the prepared feature history on disk
+                      SIMULATION ONLY — deterministic SMART-counter heuristic, not a trained-model prediction
                       {res.history ? ` with the prior ${res.history.required_days} days` : ""}.
                       {sc?.recorded_check &&
                         (sc.recorded_check.same
-                          ? ` Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
+                          ? ` (Simulation results are illustrative; no hardware or operational action is executed.) Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
                           : " Differs from the recorded replay scores.")}
                     </p>
                     {sc?.recorded_day && res.date && (
