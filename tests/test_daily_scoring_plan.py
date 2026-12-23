@@ -53,16 +53,15 @@ class DailyScoringPlanTests(unittest.TestCase):
             "drive_metadata.parquet",
         ):
             (reference / name).write_bytes(b"reference-artifact")
+        from src.preprocess.smart_mapping import CANONICAL_ATTRIBUTE_NAMES
+
         manifest = {
             "feature_version": 1,
             "config_sha256": {
                 name: _sha256(configs / name)
                 for name in ("features.yaml", "data.yaml", "model.yaml")
             },
-            "canonical_attribute_names": (
-                feature_config["priority_smart_attributes"]
-                + feature_config["secondary_smart_attributes"]
-            ),
+            "canonical_attribute_names": sorted(set(CANONICAL_ATTRIBUTE_NAMES.values())),
             "model_feature_columns": ["reallocated_sector_count__mean_30d", "power_on_hours"],
         }
         (reference / "manifest.json").write_text(json.dumps(manifest))
