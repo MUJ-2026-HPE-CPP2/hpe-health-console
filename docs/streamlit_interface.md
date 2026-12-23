@@ -29,7 +29,7 @@ Override ports or the replay bundle if needed:
 make BUNDLE=data/demo/q3_replay PORT=8600 STREAMLIT_PORT=8501
 ```
 
-To disable the demonstration scorer and use only the frozen-model readiness path:
+To disable simulation scoring entirely (daily uploads will remain stored but will not receive scores):
 
 ```bash
 make HPE_ENABLE_SYNTHETIC_SCORING=0
