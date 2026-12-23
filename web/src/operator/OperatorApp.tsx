@@ -79,39 +79,48 @@ export default function OperatorApp() {
   }, []);
 
   useEffect(() => {
-    ops
-      .meta()
-      .then((m) => {
-        setMeta(m);
-        setDate((d) => (d && m.dates.includes(d) ? d : m.default_date));
-      })
-      .catch(() => setError("The replay could not be loaded."));
+    Promise.all([ops.meta(), dailyOps.dates().catch(() => [])]).then(([m, daily]) => {
+      setMeta(m);
+      setDailyDates(daily);
+      const requested = route.query.get("date");
+      const isDaily = route.query.get("source") === "daily_upload";
+      if (requested && (isDaily ? daily.some((x) => x.date === requested) : m.dates.includes(requested))) {
+        setDate(requested);
+        setSource(isDaily ? "daily_upload" : "q3_replay");
+      } else if (daily.length) {
+        setDate(daily[0].date);
+        setSource("daily_upload");
+      } else {
+        setDate(m.default_date);
+        setSource("q3_replay");
+      }
+    }).catch(() => setError("The operator console could not be loaded."));
   }, []);
 
   useEffect(() => {
     if (!date) return;
     let live = true;
-    ops
-      .day(date)
+    (source === "daily_upload" ? dailyOps.day(date).then(adaptDailyDay) : ops.day(date))
       .then((d) => live && setDay(d))
       .catch(() => live && setError("This day could not be loaded."));
     return () => {
       live = false;
     };
-  }, [date]);
+  }, [date, source]);
 
   const navigate = useCallback(
     (path: string, d?: string | null, extra?: Record<string, string>) => {
       const q = new URLSearchParams();
       const dd = d === undefined ? date : d;
       if (dd) q.set("date", dd);
+      q.set("source", source);
       for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
       const url = `${path}${q.toString() ? `?${q}` : ""}`;
       window.history.pushState({}, "", url);
       setRoute(parseRoute());
       window.scrollTo(0, 0);
     },
-    [date],
+    [date, source],
   );
 
   const changeDate = (d: string) => {
