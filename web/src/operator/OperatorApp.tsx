@@ -3,6 +3,9 @@ import "./operator.css";
 import { FleetHeatmap } from "./FleetHeatmap";
 import {
   DayData,
+  DailyDate,
+  adaptDailyDay,
+  dailyOps,
   DriveData,
   HistoryDay,
   ImportResult,
