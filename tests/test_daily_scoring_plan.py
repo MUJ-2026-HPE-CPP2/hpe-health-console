@@ -76,6 +76,9 @@ class DailySimulationTests(unittest.TestCase):
         self.assertTrue(info["simulation_only"])
         self.assertEqual(info["feature_window_days"], 30)
         self.assertEqual(info["prior_history_days_available"], 1)
+        self.assertTrue(Path(info["features_file"]).is_file())
+        saved_features = pl.read_parquet(info["features_file"])
+        self.assertIn("smart_5_raw_simulation_feature", saved_features.columns)
 
     def test_stop_writes_band_requires_simulated_approval(self) -> None:
         result = pl.DataFrame({"p_fail": [0.40]}).with_columns(
