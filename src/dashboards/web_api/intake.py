@@ -822,7 +822,14 @@ def logs(iid: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -
     sp = folder / "scores.parquet"
     if sp.exists():
         f = f.with_columns(pl.col("drive_id").str.strip_chars().str.to_uppercase()).join(
-            pl.read_parquet(sp).select("drive_id", "p_fail"), on="drive_id", how="left"
+            pl.read_parquet(sp).select(
+                name for name in (
+                    "drive_id", "p_fail", "action", "approval_required",
+                    "approval_status", "execution_status", "result_type"
+                ) if name in pl.read_parquet(sp).columns
+            ),
+            on="drive_id",
+            how="left",
         )
     if q.strip():
         f = f.filter(pl.col("drive_id").str.contains(q.strip(), literal=True))
