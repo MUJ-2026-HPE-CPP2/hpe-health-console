@@ -527,9 +527,25 @@ def daily_console_day(day: str) -> dict[str, Any] | None:
     if not res or not res.get("accepted"):
         return None
     scoring = res.get("scoring") or {}
-    rows_result = logs(str(entry["upload_id"]), page=1, size=200)
-    rows = rows_result.get("rows", [])
+    folder = INTAKE_ROOT / str(entry["upload_id"])
+    all_logs = pl.read_parquet(folder / "logs.parquet")
     scored = scoring.get("status") == "done" and bool(scoring.get("simulation_only"))
+    if scored and (folder / "scores.parquet").is_file():
+        score_frame = pl.read_parquet(folder / "scores.parquet")
+        score_columns = [
+            name for name in (
+                "drive_id", "p_fail", "action", "approval_required", "approval_status"
+            ) if name in score_frame.columns
+        ]
+        all_logs = all_logs.with_columns(
+            pl.col("drive_id").str.strip_chars().str.to_uppercase()
+        ).join(score_frame.select(score_columns), on="drive_id", how="left")
+        all_logs = all_logs.sort("p_fail", descending=True, nulls_last=True)
+    rows = all_logs.to_dicts()
+    recommendation_rows = [
+        row for row in rows
+        if row.get("action") and row.get("action") != "No action"
+    ] if scored else []
     queue = [
         {
             "drive_id": row.get("drive_id"),
@@ -541,9 +557,8 @@ def daily_console_day(day: str) -> dict[str, Any] | None:
             "hold_reason": "Simulated approval required; no action was executed"
             if row.get("approval_required") else None,
         }
-        for row in rows
-        if row.get("action") and row.get("action") != "No action"
-    ] if scored else []
+        for row in recommendation_rows
+    ]
     approvals = [
         row for row in queue
         if row.get("action") in ("Stop writes", "Move data", "Retire drive")
