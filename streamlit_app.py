@@ -130,22 +130,31 @@ if meta is None:
 replay_dates = meta.get("dates", [])
 daily_entries = api("/api/daily/dates") or []
 daily_dates = [item.get("date") for item in daily_entries if item.get("date")]
-dates = sorted(set(replay_dates + daily_dates))
-date_sources = {item: "q3_replay" for item in replay_dates}
-date_sources.update({item: "daily_upload" for item in daily_dates})
-default_date = meta.get("default_date") or (dates[-1] if dates else date.today().isoformat())
-if "selected_day" not in st.session_state or st.session_state.selected_day not in dates:
+date_choices = {
+    **{f"{item} · Q3 replay": (item, "q3_replay") for item in replay_dates},
+    **{f"{item} · Daily upload": (item, "daily_upload") for item in daily_dates},
+}
+choice_labels = list(date_choices)
+default_date = max(replay_dates + daily_dates) if replay_dates or daily_dates else (meta.get("default_date") or date.today().isoformat())
+if "selected_day" not in st.session_state or st.session_state.selected_day not in replay_dates + daily_dates:
     st.session_state.selected_day = default_date
+if "selected_source" not in st.session_state:
+    st.session_state.selected_source = "daily_upload" if default_date in daily_dates else "q3_replay"
+default_choice = next(
+    (label for label, value in date_choices.items()
+     if value == (st.session_state.selected_day, st.session_state.selected_source)),
+    next((label for label, value in date_choices.items() if value[0] == default_date), choice_labels[0]),
+)
 
 # Header/date selector
 head_left, head_right = st.columns([5, 2])
 with head_left:
     st.markdown('<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span></div>', unsafe_allow_html=True)
 with head_right:
-    selected = st.selectbox("Console date", dates, index=dates.index(st.session_state.selected_day) if st.session_state.selected_day in dates else 0, label_visibility="collapsed", format_func=lambda x: date.fromisoformat(x).strftime("%-d %b %Y"))
+    selected_label = st.selectbox("Console date", choice_labels, index=choice_labels.index(default_choice), label_visibility="collapsed")
+    selected, source_label = date_choices[selected_label]
     st.session_state.selected_day = selected
-
-source_label = date_sources.get(selected, "q3_replay")
+    st.session_state.selected_source = source_label
 daily_source = source_label == "daily_upload"
 source_text = "Daily CSV upload · SIMULATION ONLY" if daily_source else "Recorded replay · Q3 2026"
 st.markdown(f'<div style="text-align:right;color:#69736f;font-size:12px;margin-top:-8px">{source_text}</div>', unsafe_allow_html=True)
@@ -302,6 +311,7 @@ elif page == "Drive log intake":
             st.json({key: result.get(key) for key in ["date", "rows_in_file", "drives", "models", "history", "scoring", "site_breakdown"] if key in result})
             if result.get("accepted") and result.get("date"):
                 st.session_state.selected_day = result["date"]
+                st.session_state.selected_source = "daily_upload"
                 st.info("Daily date added to the operator date selector. The scoring job may still be finishing; refresh the page after a moment if it is marked running.")
                 st.rerun()
     st.divider()
