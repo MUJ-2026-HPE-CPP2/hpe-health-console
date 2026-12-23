@@ -553,7 +553,7 @@ def daily_console_day(day: str) -> dict[str, Any] | None:
             "model": row.get("drive_model"),
             "risk": row.get("p_fail"),
             "action": row.get("action"),
-            "status": "Simulated recommendation — not executed",
+            "status": row.get("approval_status") or "Simulated recommendation — not executed",
             "hold_reason": "Simulated approval required; no action was executed"
             if row.get("approval_required") else None,
         }
