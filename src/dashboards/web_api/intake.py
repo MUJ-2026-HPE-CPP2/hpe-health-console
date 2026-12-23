@@ -520,7 +520,7 @@ def daily_console_dates() -> list[dict[str, Any]]:
     """Dates uploaded through daily intake; deliberately separate from replay dates."""
     by_date: dict[str, dict[str, Any]] = {}
     for item in list_imports():
-        if item.get("accepted") and item.get("date"):
+        if item.get("accepted") and item.get("date") and item["date"] not in by_date:
             by_date[item["date"]] = {
                 "date": item["date"],
                 "upload_id": item.get("id"),
