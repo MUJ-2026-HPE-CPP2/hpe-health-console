@@ -53,6 +53,8 @@ export default function OperatorApp() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [route, setRoute] = useState(parseRoute);
   const [date, setDate] = useState<string | null>(route.query.get("date"));
+  const [source, setSource] = useState<"q3_replay" | "daily_upload">(route.query.get("source") === "daily_upload" ? "daily_upload" : "q3_replay");
+  const [dailyDates, setDailyDates] = useState<DailyDate[]>([]);
   const [day, setDay] = useState<DayData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<Decisions>(() => {
@@ -69,6 +71,7 @@ export default function OperatorApp() {
       setRoute(r);
       const d = r.query.get("date");
       if (d) setDate(d);
+      setSource(r.query.get("source") === "daily_upload" ? "daily_upload" : "q3_replay");
     };
     window.addEventListener("popstate", onPop);
     document.title = "Drive Health · Operations";
