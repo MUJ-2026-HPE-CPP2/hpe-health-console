@@ -232,8 +232,13 @@ elif page == "Drive logs":
         log_params["risk"] = {"At risk":"at_risk","Healthy":"healthy"}.get(risk_filter,"")
     data = api(log_path, params=log_params)
     if data:
-        st.caption(f'{fmt(data.get("total"))} drive logs · {selected}')
-        table(data.get("rows", []), height=610)
+        rows = data.get("rows", [])
+        if daily_source and risk_filter == "At risk":
+            rows = [row for row in rows if row.get("p_fail") is not None and row.get("p_fail") >= 0.20]
+        elif daily_source and risk_filter == "Healthy":
+            rows = [row for row in rows if row.get("p_fail") is not None and row.get("p_fail") < 0.20]
+        st.caption(f'{fmt(len(rows) if daily_source else data.get("total"))} drive logs · {selected}')
+        table(rows, height=610)
 
 elif page == "Actions":
     st.title("Actions")
