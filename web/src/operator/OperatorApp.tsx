@@ -140,7 +140,7 @@ export default function OperatorApp() {
     });
   };
 
-  const openDrive = (id: string) => navigate(`/operations/drives/${encodeURIComponent(id)}`);
+  const openDrive = (id: string) => { if (source !== "daily_upload") navigate(`/operations/drives/${encodeURIComponent(id)}`); };
 
   const pendingOpen = day
     ? day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length
@@ -248,7 +248,7 @@ export default function OperatorApp() {
             <Approvals day={day} openDrive={openDrive} decisions={decisions} decide={decide} />
           )}
           {!error && day && date && route.page === "sites" && (
-            <Sites day={day} navigate={navigate} openDrive={openDrive} />
+            <Sites day={day} navigate={navigate} openDrive={openDrive} source={source} />
           )}
           {!error && day && date && meta && route.page === "history" && (
             <History selected={date} navigate={navigate} meta={meta} source={source} />
@@ -764,7 +764,7 @@ function Approvals({
   );
 }
 
-function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; openDrive: (id: string) => void }) {
+function Sites({ day, navigate, openDrive, source }: { day: DayData; navigate: Nav; openDrive: (id: string) => void; source: "q3_replay" | "daily_upload" }) {
   const sites = day.sites.filter((s) => s.at_risk > 0 || s.site !== "unplaced");
   const max = Math.max(1, ...sites.map((s) => s.at_risk));
   const total = sites.reduce((a, s) => a + s.at_risk, 0);
@@ -774,7 +774,7 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
         <h1>Sites</h1>
         <span className="ops-day-label">{weekdayDate(day.date)}</span>
       </div>
-      <FleetHeatmap date={day.date} openDrive={openDrive} />
+      {source === "q3_replay" && <FleetHeatmap date={day.date} openDrive={openDrive} />}
       <section className="ops-card">
         <div className="ops-card-head">
           <h2>At risk by site</h2>
