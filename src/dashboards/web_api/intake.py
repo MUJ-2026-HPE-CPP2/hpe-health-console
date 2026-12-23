@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import shutil
 import threading
 import time
@@ -221,6 +222,12 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
 
 
 def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[str, Any]:
+    if os.environ.get("HPE_ENABLE_SYNTHETIC_SCORING") == "1":
+        return {
+            "status": "ready",
+            "mode": "synthetic_demo",
+            "reason": "Synthetic demonstration scoring enabled; not a trained-model prediction.",
+        }
     if prior < need:
         return {
             "status": "not_scored",
@@ -246,13 +253,18 @@ def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[st
 def score_import(iid: str, svc: Any) -> dict[str, Any]:
     folder = INTAKE_ROOT / iid
     res = json.loads((folder / "result.json").read_text())
-    if not res.get("accepted") or res["scoring"]["status"] not in ("ready", "done"):
+    synthetic_enabled = os.environ.get("HPE_ENABLE_SYNTHETIC_SCORING") == "1"
+    if not res.get("accepted") or (
+        res["scoring"]["status"] not in ("ready", "done")
+        and not (synthetic_enabled and res["scoring"]["status"] == "not_scored")
+    ):
         return res
     with _lock:
         if iid in _jobs and _jobs[iid]["status"] == "running":
             return res
         _jobs[iid] = {"status": "running", "started": time.time()}
-    res["scoring"] = {"status": "running"}
+    mode = (res.get("scoring") or {}).get("mode", "frozen_model")
+    res["scoring"] = {"status": "running", "mode": mode}
     (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
     t = threading.Thread(target=_score_job, args=(iid, svc), daemon=True)
     t.start()
@@ -265,15 +277,71 @@ def _score_job(iid: str, svc: Any) -> None:
     started = time.time()
     try:
         day = dt.date.fromisoformat(res["date"])
-        scored, info = _score_with_history(day, folder)
+        mode = (res.get("scoring") or {}).get("mode")
+        if mode == "synthetic_demo":
+            scored, info = _score_synthetic_demo(day, res)
+        else:
+            scored, info = _score_with_history(day, folder)
         summary = _summarize(scored, info, day, res, svc)
         summary["elapsed_s"] = round(time.time() - started, 1)
         scored.write_parquet(folder / "scores.parquet", compression="zstd")
+        if mode == "synthetic_demo":
+            summary["simulation_only"] = True
+            summary["scoring_notice"] = (
+                "SIMULATED SMART-based demonstration scores. Not frozen-model predictions; "
+                "no operational actions executed."
+            )
+            summary["agent"] = {
+                "status": "simulation_only",
+                "reason": "Operational agent execution is disabled for synthetic scores.",
+            }
         res["scoring"] = {"status": "done", **summary}
     except Exception as e:
         res["scoring"] = {"status": "failed", "reason": f"Scoring did not finish: {e}"}
     (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
     _jobs[iid] = {"status": res["scoring"]["status"]}
+
+
+def _score_synthetic_demo(
+    day: dt.date, res: dict[str, Any]
+) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """Deterministic SMART heuristic for UI demonstration only; not a failure model."""
+    frame = pl.read_parquet(res["mapped_file"])
+    weights = {
+        "smart_5_raw": (0.25, 100.0),
+        "smart_197_raw": (0.25, 50.0),
+        "smart_198_raw": (0.20, 50.0),
+        "smart_196_raw": (0.15, 50.0),
+        "smart_187_raw": (0.10, 50.0),
+        "smart_188_raw": (0.05, 50.0),
+    }
+    terms = []
+    used = []
+    total_weight = 0.0
+    for name, (weight, scale) in weights.items():
+        if name in frame.columns:
+            value = (
+                pl.col(name).cast(pl.Float64, strict=False).fill_null(0).clip(0, scale)
+            )
+            terms.append(value / scale * weight)
+            total_weight += weight
+            used.append(name)
+    if not terms:
+        raise ValueError("No supported SMART counters found in the uploaded file.")
+    risk = (pl.sum_horizontal(terms) / total_weight + 0.01).clip(0.0, 0.99)
+    scored = frame.select(
+        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
+        pl.lit(day).cast(pl.Date).alias("date"),
+        risk.alias("p_fail"),
+    )
+    return scored, {
+        "scorer": "synthetic_smart_heuristic",
+        "features": "Weighted normalized SMART counters",
+        "feature_rows": scored.height,
+        "smart_columns_used": used,
+        "watch_line": 0.20,
+        "simulation_only": True,
+    }
 
 
 def _score_with_history(day: dt.date, folder: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
@@ -302,7 +370,7 @@ def _summarize(
     mapped = pl.read_parquet(res["mapped_file"]).select(
         pl.col("drive_id").str.strip_chars().str.to_uppercase()
     )
-    warn = float(svc.thresholds["warn"])
+    warn = float(info.get("watch_line", svc.thresholds["warn"]))
     joined = mapped.join(scored.select("drive_id", "p_fail"), on="drive_id", how="left")
     out: dict[str, Any] = {
         **info,
