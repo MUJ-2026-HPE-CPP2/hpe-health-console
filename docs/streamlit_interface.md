@@ -54,3 +54,18 @@ make HPE_ENABLE_SYNTHETIC_SCORING=0
 - No trained model is invoked, approval does not execute anything, and no operational action or hardware command is sent.
 - Set `HPE_ENABLE_SYNTHETIC_SCORING=0` to disable simulation scoring; the application will not fall back to frozen-model scoring.
 - The Q3 replay remains read-only and separate from daily uploads.
+
+
+## Simulation scoring bands
+
+The demonstration scorer normalizes these SMART counters and combines them with the listed weights: smart_5_raw (0.25), smart_197_raw (0.25), smart_198_raw (0.20), smart_196_raw (0.15), smart_187_raw (0.10), and smart_188_raw (0.05). Each counter is clipped to its heuristic scale. Where prior daily uploads exist for a drive, its current counter is blended 70% with the preceding-30-day mean at 30%. The final heuristic score is bounded to 0–0.99.
+
+| Heuristic score | Simulated recommendation | Simulated approval |
+|---|---|---|
+| Below 0.20 | No action | Not required |
+| 0.20–0.34 | Watch | Not required |
+| 0.35–0.54 | Stop writes | Required |
+| 0.55–0.74 | Move data | Required |
+| 0.75 or higher | Retire drive | Required |
+
+These are demonstration thresholds, not calibrated failure probabilities or production policy. They must not be used to make real drive-management decisions.
