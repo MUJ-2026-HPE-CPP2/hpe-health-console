@@ -159,6 +159,7 @@ export default function OperatorApp() {
         </div>
         <div className="ops-top-right">
           <span className="ops-replay">{source === "daily_upload" ? "Daily upload · SIMULATION ONLY" : "Recorded replay · Q3 2026"}</span>
+          {dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
           {meta && date && (
             <div className="ops-date">
               <button
