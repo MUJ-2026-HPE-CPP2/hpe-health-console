@@ -5,11 +5,10 @@ health file, maps it with the same column mapping as `src.ingest.backblaze`, and
 original and mapped upload under data/intake/, and adds an immutable date partition
 under data/drive_history/ (never modifying the Q3 replay bundle).
 
-Scoring: a day's failure risk needs about 30 days of prior daily history per drive
-(configs/data.yaml feature_maturity.min_history_days). When the uploaded day is a recorded
-Backblaze day whose 30 prior days are on disk, the day is scored with the frozen scorer
-through the existing feature and scoring code, reading the history from disk, and the result
-is compared with the recorded replay scores. Otherwise the logs are shown without scores.
+Scoring: the local demonstration path builds simple per-drive rolling SMART summaries from
+available uploads in the prior 30-day window, then applies a deterministic heuristic. Scores,
+recommendations and approval states are simulation-only. No trained model or hardware action
+is invoked. Daily operator views remain separate from the immutable Q3 replay.
 """
 
 from __future__ import annotations
@@ -592,7 +591,20 @@ def daily_console_day(day: str) -> dict[str, Any] | None:
             }
             for row in sites
         ],
-        "drive_logs_sample": rows[:100],
+        "drive_logs_sample": [
+            {
+                "drive_id": row.get("drive_id"),
+                "site": row.get("datacenter") or "unplaced",
+                "model": row.get("drive_model"),
+                "risk": row.get("p_fail"),
+                "action": row.get("action"),
+                "approval_required": row.get("approval_required", False),
+                "execution_status": "Not executed",
+                "reallocated_sectors": row.get("smart_5_raw"),
+                "pending_sectors": row.get("smart_197_raw"),
+            }
+            for row in rows[:100]
+        ],
         "outcomes": {
             "simulation_only": True,
             "prevented": "Not modelled",
