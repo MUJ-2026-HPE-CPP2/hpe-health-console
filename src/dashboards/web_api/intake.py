@@ -29,7 +29,7 @@ import polars as pl
 import yaml
 
 from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
-from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
+from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history, read_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -420,6 +420,8 @@ def _score_job(iid: str, svc: Any) -> None:
         scored.write_parquet(folder / "scores.parquet", compression="zstd")
         if mode == "synthetic_demo":
             summary["simulation_only"] = True
+            summary["recommendations_are_simulated"] = True
+            summary["actions_executed"] = False
             summary["scoring_notice"] = (
                 "SIMULATED SMART-based demonstration scores. Not frozen-model predictions; "
                 "no operational actions executed."
@@ -435,11 +437,28 @@ def _score_job(iid: str, svc: Any) -> None:
     _jobs[iid] = {"status": res["scoring"]["status"]}
 
 
+def _simulation_decision_expr() -> pl.Expr:
+    """Map heuristic risk bands to simulated recommendations; never executes actions."""
+    return (
+        pl.when(pl.col("p_fail") >= 0.75).then(pl.lit("Retire drive"))
+        .when(pl.col("p_fail") >= 0.55).then(pl.lit("Move data"))
+        .when(pl.col("p_fail") >= 0.35).then(pl.lit("Stop writes"))
+        .when(pl.col("p_fail") >= 0.20).then(pl.lit("Watch"))
+        .otherwise(pl.lit("No action"))
+    )
+
+
 def _score_synthetic_demo(
     day: dt.date, res: dict[str, Any]
 ) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Deterministic SMART heuristic for UI demonstration only; not a failure model."""
-    frame = pl.read_parquet(res["mapped_file"])
+    """Build rolling SMART demo features and deterministic simulation scores.
+
+    Prior uploads are used only as historical context for a demonstration heuristic.
+    This is not a trained model, an operational agent, or a hardware-control path.
+    """
+    frame = pl.read_parquet(res["mapped_file"]).with_columns(
+        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+    )
     weights = {
         "smart_5_raw": (0.25, 100.0),
         "smart_197_raw": (0.25, 50.0),
@@ -448,32 +467,74 @@ def _score_synthetic_demo(
         "smart_187_raw": (0.10, 50.0),
         "smart_188_raw": (0.05, 50.0),
     }
-    terms = []
-    used = []
+    window_start = day - dt.timedelta(days=30)
+    history = read_history(through=day - dt.timedelta(days=1))
+    prior_days = 0
+    if history.height and "date" in history.columns:
+        history = history.filter(
+            (pl.col("date") >= window_start) & (pl.col("date") < day)
+        )
+        prior_days = history["date"].n_unique() if history.height else 0
+    used: list[str] = []
+    terms: list[pl.Expr] = []
     total_weight = 0.0
+    if history.height:
+        aggregations: list[pl.Expr] = [
+            pl.col("date").n_unique().alias("prior_days_available")
+        ]
+        for name in weights:
+            if name in history.columns:
+                aggregations.append(
+                    pl.col(name).cast(pl.Float64, strict=False).mean().alias(f"{name}_prior30_mean")
+                )
+        history_features = history.group_by("drive_id").agg(aggregations)
+        frame = frame.join(history_features, on="drive_id", how="left")
+    else:
+        frame = frame.with_columns(pl.lit(0).alias("prior_days_available"))
+
     for name, (weight, scale) in weights.items():
         if name in frame.columns:
-            value = (
-                pl.col(name).cast(pl.Float64, strict=False).fill_null(0).clip(0, scale)
-            )
-            terms.append(value / scale * weight)
+            current = pl.col(name).cast(pl.Float64, strict=False).fill_null(0).clip(0, scale)
+            prior_name = f"{name}_prior30_mean"
+            if prior_name in frame.columns:
+                prior = pl.col(prior_name).cast(pl.Float64, strict=False).fill_null(current).clip(0, scale)
+                feature = current * 0.7 + prior * 0.3
+            else:
+                feature = current
+            terms.append(feature / scale * weight)
             total_weight += weight
             used.append(name)
     if not terms:
         raise ValueError("No supported SMART counters found in the uploaded file.")
     risk = (pl.sum_horizontal(terms) / total_weight + 0.01).clip(0.0, 0.99)
     scored = frame.select(
-        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
+        pl.col("drive_id"),
         pl.lit(day).cast(pl.Date).alias("date"),
+        pl.col("prior_days_available").fill_null(0).cast(pl.Int64),
         risk.alias("p_fail"),
+    ).with_columns(
+        _simulation_decision_expr().alias("action")
+    ).with_columns(
+        pl.col("action").is_in(["Stop writes", "Move data", "Retire drive"]).alias("approval_required"),
+        pl.lit("SIMULATION ONLY").alias("result_type"),
+        pl.lit("Not executed").alias("execution_status"),
+    ).with_columns(
+        pl.when(pl.col("approval_required"))
+        .then(pl.lit("Pending (simulation)"))
+        .otherwise(pl.lit("Not required"))
+        .alias("approval_status")
     )
     return scored, {
         "scorer": "synthetic_smart_heuristic",
-        "features": "Weighted normalized SMART counters",
+        "features": "Current SMART counters blended with per-drive prior-30-day SMART means when available",
+        "feature_window_days": 30,
+        "prior_history_days_available": prior_days,
         "feature_rows": scored.height,
         "smart_columns_used": used,
         "watch_line": 0.20,
         "simulation_only": True,
+        "recommendations_are_simulated": True,
+        "actions_executed": False,
     }
 
 
@@ -504,7 +565,11 @@ def _summarize(
         pl.col("drive_id").str.strip_chars().str.to_uppercase()
     )
     warn = float(info.get("watch_line", svc.thresholds["warn"]))
-    joined = mapped.join(scored.select("drive_id", "p_fail"), on="drive_id", how="left")
+    decision_columns = [
+        name for name in ("drive_id", "p_fail", "action", "approval_required", "approval_status", "execution_status")
+        if name in scored.columns
+    ]
+    joined = mapped.join(scored.select(decision_columns), on="drive_id", how="left")
     out: dict[str, Any] = {
         **info,
         "imported_drives": mapped.height,
@@ -512,6 +577,17 @@ def _summarize(
         "not_scored_drives": int(joined["p_fail"].is_null().sum()),
         "at_risk": int((joined["p_fail"] >= warn).sum()),
         "watch_line": warn,
+        "actions": int((joined["action"] != "No action").sum()) if "action" in joined.columns else 0,
+        "watch": int((joined["action"] == "Watch").sum()) if "action" in joined.columns else 0,
+        "protective": int(joined["action"].is_in(["Stop writes", "Move data", "Retire drive"]).sum()) if "action" in joined.columns else 0,
+        "pending_approval": int(joined["approval_required"].sum()) if "approval_required" in joined.columns else 0,
+        "queued_tomorrow": 0,
+        "agent": {
+            "status": "simulation_only",
+            "recommendations": "Heuristic risk-band recommendations",
+            "approval_required_for": ["Stop writes", "Move data", "Retire drive"],
+            "execution_enabled": False,
+        },
     }
     out["healthy_scored"] = out["scored_drives"] - out["at_risk"]
     from src.agent.point_in_time import partition_path
@@ -584,6 +660,127 @@ def site_breakdown(iid: str, res: dict[str, Any]) -> list[dict[str, Any]]:
     out.sort(key=lambda x: -x["drive_logs"])
     return out
 
+
+
+def daily_console_dates() -> list[dict[str, Any]]:
+    """Dates uploaded through daily intake; deliberately separate from replay dates."""
+    by_date: dict[str, dict[str, Any]] = {}
+    for item in list_imports():
+        if item.get("accepted") and item.get("date"):
+            by_date[item["date"]] = {
+                "date": item["date"],
+                "upload_id": item.get("id"),
+                "scoring_status": item.get("scoring_status"),
+                "drive_logs": item.get("drive_logs", 0),
+                "source": "daily_upload",
+            }
+    return [by_date[key] for key in sorted(by_date)]
+
+
+def daily_console_day(day: str) -> dict[str, Any] | None:
+    """Adapt a daily upload into the operator-console response contract."""
+    entry = next((x for x in daily_console_dates() if x["date"] == day), None)
+    if entry is None:
+        return None
+    res = get(str(entry["upload_id"]))
+    if not res or not res.get("accepted"):
+        return None
+    scoring = res.get("scoring") or {}
+    rows_result = logs(str(entry["upload_id"]), page=1, size=200)
+    rows = rows_result.get("rows", [])
+    scored = scoring.get("status") == "done" and bool(scoring.get("simulation_only"))
+    queue = [
+        {
+            "drive_id": row.get("drive_id"),
+            "site": row.get("datacenter") or "unplaced",
+            "model": row.get("drive_model"),
+            "risk": row.get("p_fail"),
+            "action": row.get("action"),
+            "status": "Simulated recommendation — not executed",
+            "hold_reason": "Simulated approval required; no action was executed"
+            if row.get("approval_required") else None,
+        }
+        for row in rows
+        if row.get("action") and row.get("action") != "No action"
+    ] if scored else []
+    approvals = [
+        row for row in queue
+        if row.get("action") in ("Stop writes", "Move data", "Retire drive")
+    ]
+    sites = site_breakdown(str(entry["upload_id"]), res)
+    kpis = {
+        "drive_logs": res.get("drive_logs", 0),
+        "healthy": scoring.get("healthy_scored", 0) if scored else 0,
+        "at_risk": scoring.get("at_risk", 0) if scored else 0,
+        "actions": len(queue),
+        "watch": scoring.get("watch", 0) if scored else 0,
+        "protective": scoring.get("protective", 0) if scored else 0,
+        "pending_approval": len(approvals),
+        "queued_tomorrow": 0,
+        "scored_drives": scoring.get("scored_drives", 0) if scored else 0,
+    }
+    return {
+        "date": day,
+        "source": "daily_upload",
+        "simulation_only": True,
+        "scoring_status": scoring.get("status", "not_scored"),
+        "scoring_notice": scoring.get("scoring_notice") or "SIMULATION ONLY — recommendations are illustrative and no hardware or operational action is executed.",
+        "kpis": kpis,
+        "queue": queue,
+        "approvals": approvals,
+        "sites": [
+            {
+                "site": row.get("site"),
+                "drive_logs": row.get("drive_logs", 0),
+                "at_risk": row.get("at_risk", 0),
+                "share": round(row.get("drive_logs", 0) / max(res.get("drive_logs", 1), 1), 4),
+            }
+            for row in sites
+        ],
+        "drive_logs_sample": rows[:100],
+        "outcomes": {
+            "simulation_only": True,
+            "prevented": "Not modelled",
+            "warned_failures": "Not modelled",
+            "late_failures": "Not modelled",
+            "no_warning": "Not modelled",
+            "false_alarms": "Not modelled",
+        },
+        "feature_window": {
+            "days": scoring.get("feature_window_days", 30),
+            "prior_history_days_available": scoring.get("prior_history_days_available", 0),
+        },
+    }
+
+
+def daily_console_logs(day: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -> dict[str, Any] | None:
+    entry = next((x for x in daily_console_dates() if x["date"] == day), None)
+    if entry is None:
+        return None
+    return logs(str(entry["upload_id"]), page=page, size=size, q=q, site=site)
+
+
+def daily_console_history() -> dict[str, Any]:
+    days = []
+    for entry in reversed(daily_console_dates()):
+        detail = daily_console_day(entry["date"])
+        if detail is None:
+            continue
+        k = detail["kpis"]
+        days.append({
+            "date": entry["date"],
+            "drive_logs": k["drive_logs"],
+            "at_risk": k["at_risk"],
+            "actions": k["actions"],
+            "pending_approval": k["pending_approval"],
+            "queued_tomorrow": 0,
+            "failures": "Not modelled",
+            "prevented": "Not modelled",
+            "source": "daily_upload",
+            "scoring_status": detail["scoring_status"],
+            "simulation_only": True,
+        })
+    return {"days": days, "source": "daily_upload", "simulation_only": True}
 
 def get(iid: str) -> dict[str, Any] | None:
     p = INTAKE_ROOT / iid / "result.json"
