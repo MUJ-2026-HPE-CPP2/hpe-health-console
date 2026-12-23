@@ -158,7 +158,7 @@ export default function OperatorApp() {
           {meta?.sample && <span className="ops-sample">SAMPLE DATA</span>}
         </div>
         <div className="ops-top-right">
-          <span className="ops-replay">Recorded replay · Q3 2026</span>
+          <span className="ops-replay">{source === "daily_upload" ? "Daily upload · SIMULATION ONLY" : "Recorded replay · Q3 2026"}</span>
           {meta && date && (
             <div className="ops-date">
               <button
