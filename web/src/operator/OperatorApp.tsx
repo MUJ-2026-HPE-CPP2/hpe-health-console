@@ -239,7 +239,7 @@ export default function OperatorApp() {
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
           {!error && day && date && meta && route.page === "logs" && (
-            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} source={source} />
+            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} source={source} siteNames={day.sites.map((s) => s.site)} />
           )}
           {!error && day && date && route.page === "actions" && (
             <Actions day={day} openDrive={openDrive} decisions={decisions} />
@@ -633,12 +633,14 @@ function DriveLogs({
   openDrive,
   initial,
   source,
+  siteNames,
 }: {
   date: string;
   meta: Meta;
   openDrive: (id: string) => void;
   initial: URLSearchParams;
   source: "q3_replay" | "daily_upload";
+  siteNames: string[];
 }) {
   const [q, setQ] = useState(initial.get("q") || "");
   const [site, setSite] = useState(initial.get("site") || "");
@@ -658,7 +660,8 @@ function DriveLogs({
       clearTimeout(t);
     };
   }, [date, q, site, risk, sort, page, source]);
-  const sites = meta.sites.filter((s) => s !== "unplaced").concat(meta.sites.includes("unplaced") ? ["unplaced"] : []);
+  const availableSites = source === "daily_upload" ? siteNames : meta.sites;
+  const sites = availableSites.filter((s) => s !== "unplaced").concat(availableSites.includes("unplaced") ? ["unplaced"] : []);
   return (
     <>
       <div className="ops-title-row">
