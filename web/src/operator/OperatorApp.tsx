@@ -1098,7 +1098,7 @@ function Intake({ navigate }: { navigate: Nav }) {
   const sites = res?.site_breakdown ?? (res?.sites || []).map((s) => ({ ...s }) as { site: string; drive_logs: number; scored?: number; at_risk?: number });
   const maxLogs = Math.max(1, ...sites.map((s) => s.drive_logs));
   const maxAtRisk = Math.max(1, ...sites.map((s) => s.at_risk ?? 0));
-  const shownImports = list.filter((r) => r.accepted && r.recorded_backblaze_day);
+  const shownImports = list.filter((r) => r.accepted);
   const hiddenCount = list.length - shownImports.length;
   const importsToShow = showHidden ? list : shownImports;
   const received = (s?: string) => (s ? s.replace("T", " ").slice(0, 16) : "");
@@ -1336,7 +1336,7 @@ function Intake({ navigate }: { navigate: Nav }) {
                 <h2>Recent imports</h2>
                 {hiddenCount > 0 && (
                   <button className="ops-linkbtn" onClick={() => setShowHidden((v) => !v)}>
-                    {showHidden ? "Hide test uploads" : `${hiddenCount} test uploads hidden`}
+                    {showHidden ? "Hide rejected uploads" : `${hiddenCount} rejected uploads hidden`}
                   </button>
                 )}
               </div>
