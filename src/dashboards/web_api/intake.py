@@ -5,11 +5,10 @@ health file, maps it with the same column mapping as `src.ingest.backblaze`, and
 original and mapped upload under data/intake/, and adds an immutable date partition
 under data/drive_history/ (never modifying the Q3 replay bundle).
 
-Scoring: a day's failure risk needs about 30 days of prior daily history per drive
-(configs/data.yaml feature_maturity.min_history_days). When the uploaded day is a recorded
-Backblaze day whose 30 prior days are on disk, the day is scored with the frozen scorer
-through the existing feature and scoring code, reading the history from disk, and the result
-is compared with the recorded replay scores. Otherwise the logs are shown without scores.
+Scoring: the local demonstration path builds simple per-drive rolling SMART summaries from
+available uploads in the prior 30-day window, then applies a deterministic heuristic. Scores,
+recommendations and approval states are simulation-only. No trained model or hardware action
+is invoked. Daily operator views remain separate from the immutable Q3 replay.
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ import polars as pl
 import yaml
 
 from src.ingest.backblaze import OPTIONAL_SMART_COLUMNS, REQUIRED_COLUMNS
-from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history
+from src.dashboards.web_api.daily_history import HistoryConflict, persist_daily_history, read_history
 
 INTAKE_ROOT = Path("data/intake")
 RAW_DIR = Path("data/raw/backblaze")
@@ -222,165 +221,21 @@ def validate_and_map(raw: Path, folder: Path, filename: str) -> dict[str, Any]:
 
 
 def scoring_plan(day: dt.date, recorded: bool, prior: int, need: int) -> dict[str, Any]:
-    """Fail closed unless the uploaded date is scoreable by the exact frozen stack.
-
-    The synthetic demo override is deliberately separate from the trained-model
-    readiness checks and always carries an explicit simulation-only mode.
-    """
-    if os.environ.get("HPE_ENABLE_SYNTHETIC_SCORING") == "1":
+    """Select only the explicitly enabled simulation scorer; never fall back to ML."""
+    if os.environ.get("HPE_ENABLE_SYNTHETIC_SCORING") != "1":
         return {
-            "status": "ready",
+            "status": "not_scored",
             "mode": "synthetic_demo",
-            "reason": "Synthetic demonstration scoring enabled; not a trained-model prediction.",
+            "reason": "Simulation scoring is disabled. Enable HPE_ENABLE_SYNTHETIC_SCORING=1 to run the demo scorer.",
         }
-
-    if prior < need:
-        return {
-            "status": "not_scored",
-            "reason": f"Scoring needs the prior {need} days of daily history; "
-            f"{prior} of {need} are on disk.",
-        }
-    if not recorded:
-        return {
-            "status": "not_scored",
-            "reason": "The uploaded date is not a recorded Backblaze day with prepared "
-            "frozen-model features.",
-        }
-
-    config_paths = {
-        "features.yaml": Path("configs/features.yaml"),
-        "data.yaml": Path("configs/data.yaml"),
-        "model.yaml": Path("configs/model.yaml"),
+    return {
+        "status": "ready",
+        "mode": "synthetic_demo",
+        "reason": "Simulation-only SMART heuristic enabled; no trained model or hardware actions are used.",
+        "feature_window_days": 30,
+        "prior_history_days_available": prior,
+        "minimum_history_days": need,
     }
-    try:
-        configs = {
-            name: yaml.safe_load(path.read_text()) for name, path in config_paths.items()
-        }
-        if any(not isinstance(value, dict) for value in configs.values()):
-            raise ValueError("configuration file is not a YAML mapping")
-        feature_version = int(configs["features.yaml"]["version"])
-    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return {
-            "status": "not_scored",
-            "reason": f"Scoring configuration is missing or invalid: {exc}",
-        }
-
-    gold = Path("data/gold/features/part.parquet")
-    reference_dir = Path(f"data/gold/feature_reference/v{feature_version}")
-    manifest_path = reference_dir / "manifest.json"
-    if not gold.is_file() or not manifest_path.is_file():
-        return {
-            "status": "not_scored",
-            "reason": "Prepared gold features or the matching feature-reference manifest "
-            "are missing.",
-        }
-
-    try:
-        manifest = json.loads(manifest_path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
-        return {
-            "status": "not_scored",
-            "reason": f"Feature-reference manifest cannot be read: {exc}",
-        }
-    if not isinstance(manifest, dict) or manifest.get("feature_version") != feature_version:
-        return {
-            "status": "not_scored",
-            "reason": "Feature-reference manifest version does not match configs/features.yaml.",
-        }
-
-    # The reference is valid only for the exact configs used to create it.
-    hashes = (
-        manifest.get("config_sha256")
-        or manifest.get("config_sha256s")
-        or manifest.get("config_hashes")
-    )
-    if not isinstance(hashes, dict):
-        return {
-            "status": "not_scored",
-            "reason": "Feature-reference manifest has no configuration SHA-256 map.",
-        }
-    for name, path in config_paths.items():
-        expected_hash = hashes.get(name) or hashes.get(f"configs/{name}")
-        if expected_hash != _sha256(path):
-            return {
-                "status": "not_scored",
-                "reason": f"Feature-reference configuration hash mismatch for configs/{name}.",
-            }
-
-    from src.preprocess.smart_mapping import CANONICAL_ATTRIBUTE_NAMES
-
-    canonical_attributes = sorted(set(CANONICAL_ATTRIBUTE_NAMES.values()))
-    manifest_attributes = manifest.get("canonical_attribute_names")
-    if (
-        not isinstance(manifest_attributes, list)
-        or sorted(str(x) for x in manifest_attributes) != sorted(str(x) for x in canonical_attributes)
-    ):
-        return {
-            "status": "not_scored",
-            "reason": "Feature-reference canonical attribute names do not match the feature config.",
-        }
-    model_columns = manifest.get("model_feature_columns")
-    if not isinstance(model_columns, list) or not model_columns or not all(
-        isinstance(column, str) and column for column in model_columns
-    ):
-        return {
-            "status": "not_scored",
-            "reason": "Feature-reference manifest has no valid model feature column list.",
-        }
-
-    reference_artifacts = (
-        "expected_by_model.parquet",
-        "model_family_zscore_stats.parquet",
-        "drive_metadata.parquet",
-    )
-    missing_reference = [
-        name for name in reference_artifacts if not (reference_dir / name).is_file()
-    ]
-    if missing_reference:
-        return {
-            "status": "not_scored",
-            "reason": "Feature-reference artifacts are incomplete: "
-            + ", ".join(missing_reference),
-        }
-
-    model_dir = Path("frozen_runs/stack_chrono_h30_seed0")
-    required_model_files = (
-        "stack.json",
-        "references.npz",
-        "stage1/MLmodel",
-        "stage1/model.skops",
-        "stage2_lightgbm/MLmodel",
-        "stage2_lightgbm/model.skops",
-        "stage2_cox/cox.json",
-        "stage2_cox/cox_meta.json",
-    )
-    missing_model = [
-        name for name in required_model_files if not (model_dir / name).is_file()
-    ]
-    if missing_model:
-        return {
-            "status": "not_scored",
-            "reason": "Frozen model assets are incomplete: " + ", ".join(missing_model),
-        }
-    try:
-        stack = json.loads((model_dir / "stack.json").read_text())
-        members = stack.get("members", {})
-        weights = stack.get("weights", {})
-        if not isinstance(members, dict) or not {"lightgbm", "cox"}.issubset(members):
-            raise ValueError("stack.json must declare lightgbm and cox members")
-        if not isinstance(weights, dict) or not {"lightgbm", "cox"}.issubset(weights):
-            raise ValueError("stack.json must declare lightgbm and cox weights")
-        if any(float(weights[name]) <= 0 for name in ("lightgbm", "cox")):
-            raise ValueError("stack.json member weights must be positive")
-        json.loads((model_dir / "stage2_cox/cox.json").read_text())
-        json.loads((model_dir / "stage2_cox/cox_meta.json").read_text())
-    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
-        return {
-            "status": "not_scored",
-            "reason": f"Frozen model metadata is invalid: {exc}",
-        }
-
-    return {"status": "ready", "mode": "frozen_model", "reason": None}
 
 
 def score_import(iid: str, svc: Any) -> dict[str, Any]:
@@ -411,35 +266,56 @@ def _score_job(iid: str, svc: Any) -> None:
     try:
         day = dt.date.fromisoformat(res["date"])
         mode = (res.get("scoring") or {}).get("mode")
-        if mode == "synthetic_demo":
-            scored, info = _score_synthetic_demo(day, res)
-        else:
-            scored, info = _score_with_history(day, folder)
+        if mode != "synthetic_demo":
+            raise ValueError("Only simulation-only scoring is enabled for daily uploads.")
+        scored, info = _score_synthetic_demo(day, res)
         summary = _summarize(scored, info, day, res, svc)
         summary["elapsed_s"] = round(time.time() - started, 1)
         scored.write_parquet(folder / "scores.parquet", compression="zstd")
         if mode == "synthetic_demo":
             summary["simulation_only"] = True
+            summary["recommendations_are_simulated"] = True
+            summary["actions_executed"] = False
             summary["scoring_notice"] = (
                 "SIMULATED SMART-based demonstration scores. Not frozen-model predictions; "
                 "no operational actions executed."
             )
             summary["agent"] = {
                 "status": "simulation_only",
-                "reason": "Operational agent execution is disabled for synthetic scores.",
+                "decision_policy": "Deterministic SMART risk bands",
+                "approval_required_for": ["Stop writes", "Move data", "Retire drive"],
+                "execution_enabled": False,
+                "reason": "Recommendations and approvals are illustrative only; no operational action is executed.",
             }
-        res["scoring"] = {"status": "done", **summary}
+        res["scoring"] = {"status": "done", "mode": mode, **summary}
     except Exception as e:
-        res["scoring"] = {"status": "failed", "reason": f"Scoring did not finish: {e}"}
+        res["scoring"] = {"status": "failed", "mode": mode, "reason": f"Scoring did not finish: {e}"}
     (folder / "result.json").write_text(json.dumps(res, indent=1, default=str))
     _jobs[iid] = {"status": res["scoring"]["status"]}
+
+
+def _simulation_decision_expr() -> pl.Expr:
+    """Map heuristic risk bands to simulated recommendations; never executes actions."""
+    return (
+        pl.when(pl.col("p_fail") >= 0.75).then(pl.lit("Retire drive"))
+        .when(pl.col("p_fail") >= 0.55).then(pl.lit("Move data"))
+        .when(pl.col("p_fail") >= 0.35).then(pl.lit("Stop writes"))
+        .when(pl.col("p_fail") >= 0.20).then(pl.lit("Watch"))
+        .otherwise(pl.lit("No action"))
+    )
 
 
 def _score_synthetic_demo(
     day: dt.date, res: dict[str, Any]
 ) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Deterministic SMART heuristic for UI demonstration only; not a failure model."""
-    frame = pl.read_parquet(res["mapped_file"])
+    """Build rolling SMART demo features and deterministic simulation scores.
+
+    Prior uploads are used only as historical context for a demonstration heuristic.
+    This is not a trained model, an operational agent, or a hardware-control path.
+    """
+    frame = pl.read_parquet(res["mapped_file"]).with_columns(
+        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
+    )
     weights = {
         "smart_5_raw": (0.25, 100.0),
         "smart_197_raw": (0.25, 50.0),
@@ -448,52 +324,81 @@ def _score_synthetic_demo(
         "smart_187_raw": (0.10, 50.0),
         "smart_188_raw": (0.05, 50.0),
     }
-    terms = []
-    used = []
+    window_start = day - dt.timedelta(days=30)
+    history = read_history(through=day - dt.timedelta(days=1))
+    prior_days = 0
+    if history.height and "date" in history.columns:
+        history = history.filter(
+            (pl.col("date") >= window_start) & (pl.col("date") < day)
+        )
+        prior_days = history["date"].n_unique() if history.height else 0
+    used: list[str] = []
+    terms: list[pl.Expr] = []
     total_weight = 0.0
+    if history.height:
+        aggregations: list[pl.Expr] = [
+            pl.col("date").n_unique().alias("prior_days_available")
+        ]
+        for name in weights:
+            if name in history.columns:
+                aggregations.append(
+                    pl.col(name).cast(pl.Float64, strict=False).mean().alias(f"{name}_prior30_mean")
+                )
+        history_features = history.group_by("drive_id").agg(aggregations)
+        frame = frame.join(history_features, on="drive_id", how="left")
+    else:
+        frame = frame.with_columns(pl.lit(0).alias("prior_days_available"))
+
     for name, (weight, scale) in weights.items():
         if name in frame.columns:
-            value = (
-                pl.col(name).cast(pl.Float64, strict=False).fill_null(0).clip(0, scale)
-            )
-            terms.append(value / scale * weight)
+            current = pl.col(name).cast(pl.Float64, strict=False).fill_null(0).clip(0, scale)
+            prior_name = f"{name}_prior30_mean"
+            if prior_name in frame.columns:
+                prior = pl.col(prior_name).cast(pl.Float64, strict=False).fill_null(current).clip(0, scale)
+                feature = current * 0.7 + prior * 0.3
+            else:
+                feature = current
+            feature_name = f"{name}_simulation_feature"
+            frame = frame.with_columns(feature.alias(feature_name))
+            terms.append(pl.col(feature_name) / scale * weight)
             total_weight += weight
             used.append(name)
     if not terms:
         raise ValueError("No supported SMART counters found in the uploaded file.")
+    features_path = Path(res["mapped_file"]).parent / "simulation_features.parquet"
+    frame.write_parquet(features_path, compression="zstd")
     risk = (pl.sum_horizontal(terms) / total_weight + 0.01).clip(0.0, 0.99)
     scored = frame.select(
-        pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase(),
+        pl.col("drive_id"),
         pl.lit(day).cast(pl.Date).alias("date"),
+        pl.col("prior_days_available").fill_null(0).cast(pl.Int64),
         risk.alias("p_fail"),
+    ).with_columns(
+        _simulation_decision_expr().alias("action")
+    ).with_columns(
+        pl.col("action").is_in(["Stop writes", "Move data", "Retire drive"]).alias("approval_required"),
+        pl.lit("SIMULATION ONLY").alias("result_type"),
+        pl.lit("Not executed").alias("execution_status"),
+    ).with_columns(
+        pl.when(pl.col("approval_required"))
+        .then(pl.lit("Pending (simulation)"))
+        .otherwise(pl.lit("Not required"))
+        .alias("approval_status")
     )
     return scored, {
         "scorer": "synthetic_smart_heuristic",
-        "features": "Weighted normalized SMART counters",
+        "features": "Current SMART counters blended with per-drive prior-30-day SMART means when available",
+        "feature_window_days": 30,
+        "prior_history_days_available": prior_days,
         "feature_rows": scored.height,
+        "features_file": str(features_path),
+        "simulation_feature_columns": [f"{name}_simulation_feature" for name in used],
         "smart_columns_used": used,
         "watch_line": 0.20,
         "simulation_only": True,
+        "recommendations_are_simulated": True,
+        "actions_executed": False,
     }
-
-
-def _score_with_history(day: dt.date, folder: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Score the day with the frozen scorer from the prepared gold features on disk. Those
-    features are built by the existing pipeline from each drive's prior daily history."""
-    from src.agent.fleet import score_snapshot
-    from src.models.stacking import load_stacked_two_stage
-
-    gold = (
-        pl.scan_parquet("data/gold/features/part.parquet").filter(pl.col("date") == day).collect()
-    )
-    model = load_stacked_two_stage(Path("frozen_runs/stack_chrono_h30_seed0"))
-    scored = score_snapshot(gold, model).select("drive_id", "date", "p_fail")
-    info: dict[str, Any] = {
-        "scorer": "frozen_runs/stack_chrono_h30_seed0",
-        "features": "prepared gold features on disk (built from prior daily history)",
-        "feature_rows": gold.height,
-    }
-    return scored, info
 
 
 def _summarize(
@@ -504,7 +409,11 @@ def _summarize(
         pl.col("drive_id").str.strip_chars().str.to_uppercase()
     )
     warn = float(info.get("watch_line", svc.thresholds["warn"]))
-    joined = mapped.join(scored.select("drive_id", "p_fail"), on="drive_id", how="left")
+    decision_columns = [
+        name for name in ("drive_id", "p_fail", "action", "approval_required", "approval_status", "execution_status")
+        if name in scored.columns
+    ]
+    joined = mapped.join(scored.select(decision_columns), on="drive_id", how="left")
     out: dict[str, Any] = {
         **info,
         "imported_drives": mapped.height,
@@ -512,6 +421,17 @@ def _summarize(
         "not_scored_drives": int(joined["p_fail"].is_null().sum()),
         "at_risk": int((joined["p_fail"] >= warn).sum()),
         "watch_line": warn,
+        "actions": int((joined["action"] != "No action").sum()) if "action" in joined.columns else 0,
+        "watch": int((joined["action"] == "Watch").sum()) if "action" in joined.columns else 0,
+        "protective": int(joined["action"].is_in(["Stop writes", "Move data", "Retire drive"]).sum()) if "action" in joined.columns else 0,
+        "pending_approval": int(joined["approval_required"].sum()) if "approval_required" in joined.columns else 0,
+        "queued_tomorrow": 0,
+        "agent": {
+            "status": "simulation_only",
+            "recommendations": "Heuristic risk-band recommendations",
+            "approval_required_for": ["Stop writes", "Move data", "Retire drive"],
+            "execution_enabled": False,
+        },
     }
     out["healthy_scored"] = out["scored_drives"] - out["at_risk"]
     from src.agent.point_in_time import partition_path
@@ -585,6 +505,155 @@ def site_breakdown(iid: str, res: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+
+def daily_console_dates() -> list[dict[str, Any]]:
+    """Dates uploaded through daily intake; deliberately separate from replay dates."""
+    by_date: dict[str, dict[str, Any]] = {}
+    for item in list_imports():
+        if item.get("accepted") and item.get("date") and item["date"] not in by_date:
+            by_date[item["date"]] = {
+                "date": item["date"],
+                "upload_id": item.get("id"),
+                "scoring_status": item.get("scoring_status"),
+                "drive_logs": item.get("drive_logs", 0),
+                "source": "daily_upload",
+            }
+    return [by_date[key] for key in sorted(by_date)]
+
+
+def daily_console_day(day: str) -> dict[str, Any] | None:
+    """Adapt a daily upload into the operator-console response contract."""
+    entry = next((x for x in daily_console_dates() if x["date"] == day), None)
+    if entry is None:
+        return None
+    res = get(str(entry["upload_id"]))
+    if not res or not res.get("accepted"):
+        return None
+    scoring = res.get("scoring") or {}
+    folder = INTAKE_ROOT / str(entry["upload_id"])
+    all_logs = pl.read_parquet(folder / "logs.parquet")
+    scored = scoring.get("status") == "done" and bool(scoring.get("simulation_only"))
+    if scored and (folder / "scores.parquet").is_file():
+        score_frame = pl.read_parquet(folder / "scores.parquet")
+        score_columns = [
+            name for name in (
+                "drive_id", "p_fail", "action", "approval_required", "approval_status"
+            ) if name in score_frame.columns
+        ]
+        all_logs = all_logs.with_columns(
+            pl.col("drive_id").str.strip_chars().str.to_uppercase()
+        ).join(score_frame.select(score_columns), on="drive_id", how="left")
+        all_logs = all_logs.sort("p_fail", descending=True, nulls_last=True)
+    rows = all_logs.to_dicts()
+    recommendation_rows = [
+        row for row in rows
+        if row.get("action") and row.get("action") != "No action"
+    ] if scored else []
+    queue = [
+        {
+            "drive_id": row.get("drive_id"),
+            "site": row.get("datacenter") or "unplaced",
+            "model": row.get("drive_model"),
+            "risk": row.get("p_fail"),
+            "action": row.get("action"),
+            "status": row.get("approval_status") or "Simulated recommendation — not executed",
+            "hold_reason": "Simulated approval required; no action was executed"
+            if row.get("approval_required") else None,
+        }
+        for row in recommendation_rows
+    ]
+    approvals = [
+        row for row in queue
+        if row.get("action") in ("Stop writes", "Move data", "Retire drive")
+    ]
+    sites = site_breakdown(str(entry["upload_id"]), res)
+    kpis = {
+        "drive_logs": res.get("drive_logs", 0),
+        "healthy": scoring.get("healthy_scored", 0) if scored else 0,
+        "at_risk": scoring.get("at_risk", 0) if scored else 0,
+        "actions": len(queue),
+        "watch": scoring.get("watch", 0) if scored else 0,
+        "protective": scoring.get("protective", 0) if scored else 0,
+        "pending_approval": len(approvals),
+        "queued_tomorrow": 0,
+        "scored_drives": scoring.get("scored_drives", 0) if scored else 0,
+    }
+    return {
+        "date": day,
+        "source": "daily_upload",
+        "simulation_only": True,
+        "scoring_status": scoring.get("status", "not_scored"),
+        "scoring_notice": scoring.get("scoring_notice") or "SIMULATION ONLY — recommendations are illustrative and no hardware or operational action is executed.",
+        "kpis": kpis,
+        "queue": queue,
+        "approvals": approvals,
+        "sites": [
+            {
+                "site": row.get("site"),
+                "drive_logs": row.get("drive_logs", 0),
+                "at_risk": row.get("at_risk", 0),
+                "share": round(row.get("drive_logs", 0) / max(res.get("drive_logs", 1), 1), 4),
+            }
+            for row in sites
+        ],
+        "drive_logs_sample": [
+            {
+                "drive_id": row.get("drive_id"),
+                "site": row.get("datacenter") or "unplaced",
+                "model": row.get("drive_model"),
+                "risk": row.get("p_fail"),
+                "action": row.get("action"),
+                "approval_required": row.get("approval_required", False),
+                "execution_status": "Not executed",
+                "reallocated_sectors": row.get("smart_5_raw"),
+                "pending_sectors": row.get("smart_197_raw"),
+            }
+            for row in rows[:100]
+        ],
+        "outcomes": {
+            "simulation_only": True,
+            "prevented": "Not modelled",
+            "warned_failures": "Not modelled",
+            "late_failures": "Not modelled",
+            "no_warning": "Not modelled",
+            "false_alarms": "Not modelled",
+        },
+        "feature_window": {
+            "days": scoring.get("feature_window_days", 30),
+            "prior_history_days_available": scoring.get("prior_history_days_available", 0),
+        },
+    }
+
+
+def daily_console_logs(day: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -> dict[str, Any] | None:
+    entry = next((x for x in daily_console_dates() if x["date"] == day), None)
+    if entry is None:
+        return None
+    return logs(str(entry["upload_id"]), page=page, size=size, q=q, site=site)
+
+
+def daily_console_history() -> dict[str, Any]:
+    days = []
+    for entry in reversed(daily_console_dates()):
+        detail = daily_console_day(entry["date"])
+        if detail is None:
+            continue
+        k = detail["kpis"]
+        days.append({
+            "date": entry["date"],
+            "drive_logs": k["drive_logs"],
+            "at_risk": k["at_risk"],
+            "actions": k["actions"],
+            "pending_approval": k["pending_approval"],
+            "queued_tomorrow": 0,
+            "failures": "Not modelled",
+            "prevented": "Not modelled",
+            "source": "daily_upload",
+            "scoring_status": detail["scoring_status"],
+            "simulation_only": True,
+        })
+    return {"days": days, "source": "daily_upload", "simulation_only": True}
+
 def get(iid: str) -> dict[str, Any] | None:
     p = INTAKE_ROOT / iid / "result.json"
     if not p.exists():
@@ -624,8 +693,15 @@ def logs(iid: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -
     f = pl.read_parquet(folder / "logs.parquet")
     sp = folder / "scores.parquet"
     if sp.exists():
+        score_frame = pl.read_parquet(sp)
+        score_columns = [
+            name for name in (
+                "drive_id", "p_fail", "action", "approval_required",
+                "approval_status", "execution_status", "result_type"
+            ) if name in score_frame.columns
+        ]
         f = f.with_columns(pl.col("drive_id").str.strip_chars().str.to_uppercase()).join(
-            pl.read_parquet(sp).select("drive_id", "p_fail"), on="drive_id", how="left"
+            score_frame.select(score_columns), on="drive_id", how="left"
         )
     if q.strip():
         f = f.filter(pl.col("drive_id").str.contains(q.strip(), literal=True))

@@ -1,19 +1,18 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 import os
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
-import yaml
+import polars as pl
 
-from src.dashboards.web_api.intake import _sha256, scoring_plan
+from src.dashboards.web_api import intake
 
 
-class DailyScoringPlanTests(unittest.TestCase):
+class DailySimulationTests(unittest.TestCase):
     def setUp(self) -> None:
         self.previous_cwd = Path.cwd()
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -27,123 +26,131 @@ class DailyScoringPlanTests(unittest.TestCase):
     def _restore_cwd(self) -> None:
         os.chdir(self.previous_cwd)
 
-    def _create_assets(self) -> None:
-        configs = Path("configs")
-        configs.mkdir()
-        feature_config = {
-            "version": 1,
-            "priority_smart_attributes": ["reallocated_sector_count", "current_pending_sector_count"],
-            "secondary_smart_attributes": ["power_on_hours", "temperature_celsius"],
-        }
-        (configs / "features.yaml").write_text(yaml.safe_dump(feature_config))
-        (configs / "data.yaml").write_text(
-            yaml.safe_dump({"feature_maturity": {"min_history_days": 30}})
-        )
-        (configs / "model.yaml").write_text(
-            yaml.safe_dump({"primary_horizon_days": 30, "model": {"type": "lightgbm"}})
-        )
+    def test_simulation_is_the_only_daily_scoring_mode(self) -> None:
+        day = dt.date(2026, 12, 1)
+        disabled = intake.scoring_plan(day, recorded=False, prior=0, need=30)
+        self.assertEqual(disabled["status"], "not_scored")
+        self.assertEqual(disabled["mode"], "synthetic_demo")
+        self.assertIn("Simulation scoring is disabled", disabled["reason"])
 
-        Path("data/gold/features").mkdir(parents=True)
-        Path("data/gold/features/part.parquet").write_bytes(b"prepared-gold-features")
-        reference = Path("data/gold/feature_reference/v1")
-        reference.mkdir(parents=True)
-        for name in (
-            "expected_by_model.parquet",
-            "model_family_zscore_stats.parquet",
-            "drive_metadata.parquet",
-        ):
-            (reference / name).write_bytes(b"reference-artifact")
-        from src.preprocess.smart_mapping import CANONICAL_ATTRIBUTE_NAMES
-
-        manifest = {
-            "feature_version": 1,
-            "config_sha256": {
-                name: _sha256(configs / name)
-                for name in ("features.yaml", "data.yaml", "model.yaml")
-            },
-            "canonical_attribute_names": sorted(set(CANONICAL_ATTRIBUTE_NAMES.values())),
-            "model_feature_columns": ["reallocated_sector_count__mean_30d", "power_on_hours"],
-        }
-        (reference / "manifest.json").write_text(json.dumps(manifest))
-
-        model = Path("frozen_runs/stack_chrono_h30_seed0")
-        for name in (
-            "stage1/MLmodel",
-            "stage1/model.skops",
-            "stage2_lightgbm/MLmodel",
-            "stage2_lightgbm/model.skops",
-            "stage2_cox/cox.json",
-            "stage2_cox/cox_meta.json",
-        ):
-            path = model / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}")
-        (model / "references.npz").write_bytes(b"npz-reference")
-        (model / "stack.json").write_text(
-            json.dumps(
-                {
-                    "members": {"lightgbm": "lightgbm", "cox": "cox"},
-                    "weights": {"lightgbm": 0.6, "cox": 0.4},
-                }
-            )
-        )
-
-    def test_matching_assets_are_ready_for_frozen_scoring(self) -> None:
-        self._create_assets()
-        result = scoring_plan(dt.date(2026, 9, 30), recorded=True, prior=30, need=30)
-        self.assertEqual(result["status"], "ready")
-        self.assertEqual(result["mode"], "frozen_model")
-        self.assertIsNone(result["reason"])
-
-    def test_missing_feature_reference_artifact_fails_closed(self) -> None:
-        self._create_assets()
-        (Path("data/gold/feature_reference/v1") / "drive_metadata.parquet").unlink()
-        result = scoring_plan(dt.date(2026, 9, 30), recorded=True, prior=30, need=30)
-        self.assertEqual(result["status"], "not_scored")
-        self.assertIn("drive_metadata.parquet", result["reason"])
-
-    def test_config_drift_fails_closed(self) -> None:
-        self._create_assets()
-        (Path("configs/features.yaml")).write_text(
-            yaml.safe_dump(
-                {
-                    "version": 1,
-                    "priority_smart_attributes": ["changed_attribute"],
-                    "secondary_smart_attributes": ["power_on_hours", "temperature_celsius"],
-                }
-            )
-        )
-        result = scoring_plan(dt.date(2026, 9, 30), recorded=True, prior=30, need=30)
-        self.assertEqual(result["status"], "not_scored")
-        self.assertIn("configuration hash mismatch", result["reason"])
-
-    def test_incomplete_frozen_model_fails_closed(self) -> None:
-        self._create_assets()
-        (Path("frozen_runs/stack_chrono_h30_seed0/stage2_lightgbm/model.skops")).unlink()
-        result = scoring_plan(dt.date(2026, 9, 30), recorded=True, prior=30, need=30)
-        self.assertEqual(result["status"], "not_scored")
-        self.assertIn("stage2_lightgbm/model.skops", result["reason"])
-
-    def test_recorded_day_and_history_are_required(self) -> None:
-        self._create_assets()
-        too_little_history = scoring_plan(
-            dt.date(2026, 9, 30), recorded=True, prior=29, need=30
-        )
-        self.assertEqual(too_little_history["status"], "not_scored")
-        self.assertIn("29 of 30", too_little_history["reason"])
-
-        unrecorded = scoring_plan(
-            dt.date(2026, 9, 30), recorded=False, prior=30, need=30
-        )
-        self.assertEqual(unrecorded["status"], "not_scored")
-        self.assertIn("not a recorded Backblaze day", unrecorded["reason"])
-
-    def test_synthetic_demo_override_is_explicit_and_independent_of_assets(self) -> None:
         os.environ["HPE_ENABLE_SYNTHETIC_SCORING"] = "1"
-        result = scoring_plan(dt.date(2026, 9, 30), recorded=False, prior=0, need=30)
-        self.assertEqual(result["status"], "ready")
-        self.assertEqual(result["mode"], "synthetic_demo")
-        self.assertIn("not a trained-model prediction", result["reason"])
+        enabled = intake.scoring_plan(day, recorded=False, prior=3, need=30)
+        self.assertEqual(enabled["status"], "ready")
+        self.assertEqual(enabled["mode"], "synthetic_demo")
+        self.assertEqual(enabled["feature_window_days"], 30)
+        self.assertEqual(enabled["prior_history_days_available"], 3)
+
+    def test_simulation_builds_rolling_features_and_recommendations(self) -> None:
+        day = dt.date(2026, 12, 1)
+        mapped = Path(self.temp_dir.name) / "mapped.parquet"
+        frame = pl.DataFrame(
+            {
+                "date": [day, day, day, day],
+                "drive_id": ["HEALTHY", "WATCH", "MOVE", "RETIRE"],
+                "drive_model": ["M"] * 4,
+                "smart_5_raw": [0.0, 100.0, 100.0, 100.0],
+                "smart_197_raw": [0.0, 0.0, 50.0, 50.0],
+                "smart_198_raw": [0.0, 0.0, 25.0, 50.0],
+                "smart_196_raw": [0.0, 0.0, 0.0, 50.0],
+                "smart_187_raw": [0.0, 0.0, 0.0, 50.0],
+                "smart_188_raw": [0.0, 0.0, 0.0, 50.0],
+            }
+        )
+        frame.write_parquet(mapped)
+        prior = frame.with_columns(pl.lit(day - dt.timedelta(days=1)).alias("date"))
+        with mock.patch.object(intake, "read_history", return_value=prior):
+            scored, info = intake._score_synthetic_demo(
+                day, {"mapped_file": str(mapped)}
+            )
+
+        rows = {row["drive_id"]: row for row in scored.to_dicts()}
+        self.assertEqual(rows["HEALTHY"]["action"], "No action")
+        self.assertEqual(rows["WATCH"]["action"], "Watch")
+        self.assertEqual(rows["MOVE"]["action"], "Move data")
+        self.assertEqual(rows["RETIRE"]["action"], "Retire drive")
+        self.assertFalse(rows["WATCH"]["approval_required"])
+        self.assertTrue(rows["MOVE"]["approval_required"])
+        self.assertTrue(rows["RETIRE"]["approval_required"])
+        self.assertTrue(all(row["result_type"] == "SIMULATION ONLY" for row in rows.values()))
+        self.assertTrue(all(row["execution_status"] == "Not executed" for row in rows.values()))
+        self.assertTrue(info["simulation_only"])
+        self.assertEqual(info["feature_window_days"], 30)
+        self.assertEqual(info["prior_history_days_available"], 1)
+        self.assertTrue(Path(info["features_file"]).is_file())
+        saved_features = pl.read_parquet(info["features_file"])
+        self.assertIn("smart_5_raw_simulation_feature", saved_features.columns)
+
+    def test_daily_console_exposes_all_simulated_actions_and_approvals(self) -> None:
+        day = "2026-12-01"
+        root = Path(self.temp_dir.name) / "intake"
+        folder = root / "upload-1"
+        folder.mkdir(parents=True)
+        pl.DataFrame(
+            {
+                "drive_id": ["WATCH", "STOP", "MOVE", "RETIRE", "HEALTHY"],
+                "drive_model": ["M"] * 5,
+                "datacenter": ["site-a"] * 5,
+                "smart_5_raw": [1, 2, 3, 4, 0],
+                "smart_197_raw": [0, 1, 2, 3, 0],
+            }
+        ).write_parquet(folder / "logs.parquet")
+        pl.DataFrame(
+            {
+                "drive_id": ["WATCH", "STOP", "MOVE", "RETIRE", "HEALTHY"],
+                "p_fail": [0.30, 0.40, 0.60, 0.80, 0.05],
+                "action": ["Watch", "Stop writes", "Move data", "Retire drive", "No action"],
+                "approval_required": [False, True, True, True, False],
+                "approval_status": ["Not required", "Pending (simulation)", "Pending (simulation)", "Pending (simulation)", "Not required"],
+            }
+        ).write_parquet(folder / "scores.parquet")
+        result = {
+            "id": "upload-1",
+            "accepted": True,
+            "drive_logs": 5,
+            "scoring": {
+                "status": "done",
+                "simulation_only": True,
+                "scoring_notice": "SIMULATION ONLY",
+                "actions": 4,
+                "watch": 1,
+                "protective": 3,
+                "pending_approval": 3,
+                "healthy_scored": 1,
+                "at_risk": 4,
+                "scored_drives": 5,
+                "feature_window_days": 30,
+                "prior_history_days_available": 2,
+            },
+        }
+        with (
+            mock.patch.object(intake, "INTAKE_ROOT", root),
+            mock.patch.object(intake, "daily_console_dates", return_value=[{"date": day, "upload_id": "upload-1"}]),
+            mock.patch.object(intake, "get", return_value=result),
+            mock.patch.object(intake, "site_breakdown", return_value=[{"site": "site-a", "drive_logs": 5, "at_risk": 4}]),
+        ):
+            console = intake.daily_console_day(day)
+
+        self.assertIsNotNone(console)
+        self.assertEqual(console["source"], "daily_upload")
+        self.assertTrue(console["simulation_only"])
+        self.assertEqual(console["kpis"]["drive_logs"], 5)
+        self.assertEqual(len(console["queue"]), 4)
+        self.assertEqual(len(console["approvals"]), 3)
+        self.assertEqual(
+            {row["action"] for row in console["approvals"]},
+            {"Stop writes", "Move data", "Retire drive"},
+        )
+        self.assertEqual(console["drive_logs_sample"][0]["execution_status"], "Not executed")
+        self.assertEqual(console["feature_window"]["prior_history_days_available"], 2)
+
+    def test_stop_writes_band_requires_simulated_approval(self) -> None:
+        result = pl.DataFrame({"p_fail": [0.40]}).with_columns(
+            intake._simulation_decision_expr().alias("action")
+        ).with_columns(
+            pl.col("action").is_in(["Stop writes", "Move data", "Retire drive"]).alias("approval_required")
+        )
+        self.assertEqual(result["action"].item(), "Stop writes")
+        self.assertTrue(result["approval_required"].item())
 
 
 if __name__ == "__main__":

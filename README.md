@@ -18,7 +18,7 @@ make
 
 Open http://127.0.0.1:8501. The API runs on http://127.0.0.1:8600.
 
-The default local demo enables clearly labelled synthetic SMART-heuristic scores. They are not trained-model predictions and do not execute operational actions. Disable this mode with:
+The default local demo enables deterministic SMART-heuristic simulation scores and simulated recommendations. They are not trained-model predictions; approval states are illustrative and no operational actions or hardware commands are executed. Disable this mode with:
 
 ```bash
 make HPE_ENABLE_SYNTHETIC_SCORING=0
@@ -37,6 +37,6 @@ The React operator console remains available explicitly with `make web-demo`; it
 
 ## Daily drive-log intake
 
-The Streamlit intake page accepts one daily Backblaze-format CSV, validates it, and stores an immutable date partition separately from the Q3 replay. The default local launch enables deterministic SMART-heuristic demo scores; these are explicitly labelled as simulation-only, not trained-model predictions, and no operational actions are executed.
+The Streamlit intake page accepts one daily Backblaze-format CSV, validates it, and stores an immutable date partition separately from the Q3 replay. With simulation scoring enabled, it builds current/prior-30-day SMART summary features where history is available, creates deterministic heuristic scores, and generates simulated Watch, Stop writes, Move data, and Retire drive recommendations with illustrative approval requirements. Daily-upload dates appear in Operations, Drive logs, Actions, Approvals, Sites, and History without being appended to the Q3 replay. All scores and recommendations are explicitly simulation-only; no trained model is invoked and no operational action or hardware command is executed.
 
-Frozen-model scoring requires the matching prepared feature history and model/reference artifacts. See [the Streamlit interface guide](docs/streamlit_interface.md) for details.
+See [the Streamlit interface guide](docs/streamlit_interface.md) for the daily simulation workflow and data boundaries.

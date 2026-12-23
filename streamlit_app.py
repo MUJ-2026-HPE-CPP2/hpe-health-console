@@ -117,7 +117,7 @@ def get_meta() -> dict[str, Any] | None:
 with st.sidebar:
     st.markdown('<div class="brand"><span class="brand-mark">HPE</span><span class="brand-box"></span><span>Drive Health</span></div>', unsafe_allow_html=True)
     st.caption("DRIVE HEALTH")
-    page = st.radio("Navigation", ["Operations", "Drive logs", "Actions", "Sites", "History", "Drive log intake"], label_visibility="collapsed")
+    page = st.radio("Navigation", ["Operations", "Drive logs", "Actions", "Approvals", "Sites", "History", "Drive log intake"], label_visibility="collapsed")
     st.divider()
     st.caption("SETUP")
     st.markdown("Daily CSV intake")
@@ -127,24 +127,39 @@ meta = get_meta()
 if meta is None:
     st.stop()
 
-dates = meta.get("dates", [])
-default_date = meta.get("default_date") or (dates[-1] if dates else date.today().isoformat())
-if "selected_day" not in st.session_state or st.session_state.selected_day not in dates:
+replay_dates = meta.get("dates", [])
+daily_entries = api("/api/daily/dates") or []
+daily_dates = [item.get("date") for item in daily_entries if item.get("date")]
+date_choices = {
+    **{f"{item} · Q3 replay": (item, "q3_replay") for item in replay_dates},
+    **{f"{item} · Daily upload": (item, "daily_upload") for item in daily_dates},
+}
+choice_labels = list(date_choices)
+default_date = max(replay_dates + daily_dates) if replay_dates or daily_dates else (meta.get("default_date") or date.today().isoformat())
+if "selected_day" not in st.session_state or st.session_state.selected_day not in replay_dates + daily_dates:
     st.session_state.selected_day = default_date
+if "selected_source" not in st.session_state:
+    st.session_state.selected_source = "daily_upload" if default_date in daily_dates else "q3_replay"
+default_choice = next(
+    (label for label, value in date_choices.items()
+     if value == (st.session_state.selected_day, st.session_state.selected_source)),
+    next((label for label, value in date_choices.items() if value[0] == default_date), choice_labels[0]),
+)
 
 # Header/date selector
 head_left, head_right = st.columns([5, 2])
 with head_left:
     st.markdown('<div class="topline"><span><b style="color:#202522">HPE</b>　<span style="color:#00a982">▰</span>　Drive Health</span></div>', unsafe_allow_html=True)
 with head_right:
-    selected = st.selectbox("Replay date", dates, index=dates.index(st.session_state.selected_day) if st.session_state.selected_day in dates else 0, label_visibility="collapsed", format_func=lambda x: date.fromisoformat(x).strftime("%-d %b %Y"))
+    selected_label = st.selectbox("Console date", choice_labels, index=choice_labels.index(default_choice), label_visibility="collapsed")
+    selected, source_label = date_choices[selected_label]
     st.session_state.selected_day = selected
-
-source_label = (meta.get("date_sources") or {}).get(selected, "q3_replay")
-source_text = "Daily CSV upload" if source_label == "daily_upload" else "Recorded replay · Q3 2026"
+    st.session_state.selected_source = source_label
+daily_source = source_label == "daily_upload"
+source_text = "Daily CSV upload · SIMULATION ONLY" if daily_source else "Recorded replay · Q3 2026"
 st.markdown(f'<div style="text-align:right;color:#69736f;font-size:12px;margin-top:-8px">{source_text}</div>', unsafe_allow_html=True)
 
-day = api(f"/api/operator/day/{quote(selected)}")
+day = api(f"/api/daily/day/{quote(selected)}" if daily_source else f"/api/operator/day/{quote(selected)}")
 if day is None:
     st.stop()
 k = day.get("kpis", {})
@@ -153,6 +168,11 @@ approvals = day.get("approvals", [])
 sites = day.get("sites", [])
 
 if page == "Operations":
+    if daily_source:
+        st.warning(day.get("scoring_notice") or "SIMULATION ONLY — illustrative scores and recommendations; no operational actions are executed.")
+        st.caption(f"Feature window: {day.get('feature_window', {}).get('days', 30)} days · prior uploaded history available: {day.get('feature_window', {}).get('prior_history_days_available', 0)} distinct days")
+        if day.get("scoring_status") == "running" and st.button("Refresh daily simulation results"):
+            st.rerun()
     st.markdown(f'<div style="display:flex;justify-content:space-between;align-items:center"><h1>Operations</h1><span class="muted">{date.fromisoformat(selected).strftime("%A, %-d %B %Y")}</span></div>', unsafe_allow_html=True)
     cols = st.columns(5)
     cards = [
@@ -212,17 +232,32 @@ elif page == "Drive logs":
     st.title("Drive logs")
     qcol, scol, rcol = st.columns([2, 1, 1])
     with qcol: query = st.text_input("Search drive ID")
-    with scol: site = st.selectbox("Site", ["All sites"] + meta.get("sites", []))
+    site_options = [row.get("site") for row in (sites if daily_source else []) if row.get("site")] if daily_source else meta.get("sites", [])
+    with scol: site = st.selectbox("Site", ["All sites"] + site_options)
     with rcol: risk_filter = st.selectbox("Health", ["All drives", "At risk", "Healthy"])
-    data = api(f"/api/operator/logs/{quote(selected)}", params={"q": query, "site": "" if site == "All sites" else site, "risk": {"At risk":"at_risk","Healthy":"healthy"}.get(risk_filter,""), "page": 1, "size": 200})
+    log_path = f"/api/daily/logs/{quote(selected)}" if daily_source else f"/api/operator/logs/{quote(selected)}"
+    log_params = {"q": query, "site": "" if site == "All sites" else site, "page": 1, "size": 200}
+    if not daily_source:
+        log_params["risk"] = {"At risk":"at_risk","Healthy":"healthy"}.get(risk_filter,"")
+    data = api(log_path, params=log_params)
     if data:
-        st.caption(f'{fmt(data.get("total"))} drive logs · {selected}')
-        table(data.get("rows", []), height=610)
+        rows = data.get("rows", [])
+        if daily_source and risk_filter == "At risk":
+            rows = [row for row in rows if row.get("p_fail") is not None and row.get("p_fail") >= 0.20]
+        elif daily_source and risk_filter == "Healthy":
+            rows = [row for row in rows if row.get("p_fail") is not None and row.get("p_fail") < 0.20]
+        st.caption(f'{fmt(len(rows) if daily_source else data.get("total"))} drive logs · {selected}')
+        table(rows, height=610)
 
 elif page == "Actions":
     st.title("Actions")
-    st.caption("Recorded actions for the selected replay date.")
+    st.caption("Simulated recommendations only; no actions are executed." if daily_source else "Recorded actions for the selected replay date.")
     table(queue, ["drive_id", "site", "model", "risk", "action", "status", "hold_reason"], 650)
+
+elif page == "Approvals":
+    st.title("Approvals")
+    st.caption("Simulated approval queue only. Approving here does not execute or schedule hardware operations." if daily_source else "Recorded Q3 replay approvals are read-only.")
+    table(approvals, ["drive_id", "site", "model", "risk", "action", "status", "hold_reason"], 650)
 
 elif page == "Sites":
     st.title("Sites")
@@ -233,13 +268,15 @@ elif page == "Sites":
 
 elif page == "History":
     st.title("History")
-    history = api("/api/operator/history")
-    if history:
-        table(history.get("days", []), ["date", "drive_logs", "at_risk", "actions", "pending_approval", "queued_tomorrow", "failures", "prevented"], 620)
-        days = history.get("days", [])
-        if days:
-            st.subheader("Fleet trend")
-            st.line_chart(pd.DataFrame(days).set_index("date")[["drive_logs", "at_risk", "actions"]], height=280)
+    history = api("/api/operator/history") or {"days": []}
+    daily_history = api("/api/daily/history") or {"days": []}
+    days = sorted(history.get("days", []) + daily_history.get("days", []), key=lambda row: row.get("date", ""))
+    if days:
+        table(days, ["date", "drive_logs", "at_risk", "actions", "pending_approval", "queued_tomorrow", "failures", "prevented", "source", "scoring_status"], 620)
+        st.subheader("Fleet trend")
+        chart_days = [row for row in days if isinstance(row.get("drive_logs"), (int, float))]
+        if chart_days:
+            st.line_chart(pd.DataFrame(chart_days).set_index("date")[["drive_logs", "at_risk", "actions"]], height=280)
 
 elif page == "Drive log intake":
     st.title("Drive log intake")
@@ -272,6 +309,11 @@ elif page == "Drive log intake":
             if result.get("warnings"):
                 for w in result["warnings"]: st.warning(w)
             st.json({key: result.get(key) for key in ["date", "rows_in_file", "drives", "models", "history", "scoring", "site_breakdown"] if key in result})
+            if result.get("accepted") and result.get("date"):
+                st.session_state.selected_day = result["date"]
+                st.session_state.selected_source = "daily_upload"
+                st.info("Daily date added to the operator date selector. The scoring job may still be finishing; refresh the page after a moment if it is marked running.")
+                st.rerun()
     st.divider()
     imports = api("/api/intake") or []
     st.subheader("Upload history")
@@ -304,7 +346,7 @@ elif page == "Drive log intake":
                     if scoring.get("simulation_only"):
                         st.warning(scoring.get("scoring_notice") or "SIMULATION ONLY: these are heuristic demonstration scores, not trained-model predictions. No operational actions were executed.")
                     else:
-                        st.success("Scoring completed with the configured frozen-model pipeline.")
+                        st.error("This result is not marked simulation-only and is excluded from daily operator views.")
                     metric_cols = st.columns(4)
                     for col, label, key in [
                         (metric_cols[0], "Imported drives", "imported_drives"),
