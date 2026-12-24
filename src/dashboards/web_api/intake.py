@@ -741,7 +741,7 @@ def daily_console_history() -> dict[str, Any]:
             "at_risk": k["at_risk"],
             "actions": k["actions"],
             "pending_approval": k["pending_approval"],
-            "queued_tomorrow": 0,
+            "queued_tomorrow": k["queued_tomorrow"],
             "failures": "Not modelled",
             "prevented": "Not modelled",
             "source": "daily_upload",
@@ -758,6 +758,30 @@ def get(iid: str) -> dict[str, Any] | None:
     res = json.loads(p.read_text())
     if res.get("accepted"):
         res["site_breakdown"] = site_breakdown(iid, res)
+        res = _with_current_history(res)
+    return res
+
+
+def _with_current_history(res: dict[str, Any]) -> dict[str, Any]:
+    """Show the prior days the frozen model can use now, not only stored uploads.
+
+    The upload-time count only saw earlier daily uploads. Scoring also reads the
+    recorded daily files and the full daily logs (bronze) when they are present,
+    so the intake page recounts the prior window from every source on each read.
+    """
+    history = res.get("history")
+    if not isinstance(history, dict) or not res.get("date"):
+        return res
+    try:
+        day = dt.date.fromisoformat(str(res["date"]))
+    except ValueError:
+        return res
+    need = int(history.get("required_days") or min_history_days())
+    history = dict(history)
+    history["stored_uploads_only"] = history.get("prior_days_on_disk")
+    history["prior_days_on_disk"] = len(prior_dates(day, DEFAULT_HISTORY_ROOT, need=need))
+    res = dict(res)
+    res["history"] = history
     return res
 
 
@@ -815,4 +839,48 @@ def logs(iid: str, page: int = 1, size: int = 50, q: str = "", site: str = "") -
         "size": size,
         "scored": "p_fail" in f.columns,
         "rows": rows.to_dicts(),
+    }
+
+
+def daily_console_heatmap(day: str, drives: pl.DataFrame) -> dict[str, Any] | None:
+    """Uploaded-day scores laid out on the fleet map (drive_idx order).
+
+    Same shape as the Q3 replay heatmap, so the Sites page can draw both.
+    """
+    entry = next((x for x in daily_console_dates() if x["date"] == day), None)
+    if entry is None:
+        return None
+    folder = INTAKE_ROOT / str(entry["upload_id"])
+    res = json.loads((folder / "result.json").read_text())
+    scoring = res.get("scoring") or {}
+    d = drives.sort("drive_idx").select("drive_idx", "drive_id")
+    warn = float((scoring.get("action_thresholds") or {}).get("warn") or 0.9140876519214008)
+    sp = folder / "scores.parquet"
+    if scoring.get("status") == "done" and sp.is_file():
+        s = pl.read_parquet(sp).select(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase().alias("drive_id"),
+            "p_fail",
+        ).unique(subset=["drive_id"], keep="last")
+        j = d.with_columns(
+            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase().alias("_key")
+        ).join(s.rename({"drive_id": "_key"}), on="_key", how="left").sort("drive_idx")
+        vals: list[float | None] = [None if v is None else round(float(v), 6) for v in j["p_fail"].to_list()]
+        reported = int(j["p_fail"].is_not_null().sum())
+        at_risk = int((j["p_fail"] >= warn).sum())
+        available = True
+    else:
+        vals = [None] * d.height
+        reported = 0
+        at_risk = 0
+        available = False
+    return {
+        "date": day,
+        "source": "daily_upload",
+        "scores": vals,
+        "reported": reported,
+        "at_risk": at_risk,
+        "drive_logs": int(res.get("drive_logs", 0)),
+        "watch_line": warn,
+        "scores_available": available,
+        "layout_drives": d.height,
     }

@@ -804,7 +804,7 @@ function Sites({ day, navigate, openDrive, source }: { day: DayData; navigate: N
         <h1>Sites</h1>
         <span className="ops-day-label">{weekdayDate(day.date)}</span>
       </div>
-      {source === "q3_replay" && <FleetHeatmap date={day.date} openDrive={openDrive} />}
+      <FleetHeatmap date={day.date} openDrive={openDrive} source={source} />
       <section className="ops-card">
         <div className="ops-card-head">
           <h2>At risk by site</h2>

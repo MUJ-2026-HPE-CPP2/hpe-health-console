@@ -136,6 +136,13 @@ def create_app(
     def daily_history() -> dict[str, Any]:
         return intake.daily_console_history()
 
+    @app.get("/api/daily/heatmap/{day}")
+    def daily_heatmap(day: str) -> dict[str, Any]:
+        result = intake.daily_console_heatmap(day, svc.drives)
+        if result is None:
+            raise HTTPException(404, "no accepted daily upload for this date")
+        return result
+
     @app.get("/api/daily/day/{day}")
     def daily_operator_day(day: str) -> dict[str, Any]:
         result = intake.daily_console_day(day)
