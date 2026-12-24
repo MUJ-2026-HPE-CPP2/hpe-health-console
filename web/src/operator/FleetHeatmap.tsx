@@ -29,15 +29,20 @@ function loadLayout() {
     layoutCache = fetch("/api/operator/fleet-layout").then((r) => r.json() as Promise<Layout>);
   return layoutCache;
 }
-function loadHeat(date: string) {
-  if (!heatCache.has(date)) {
+function loadHeat(date: string, source: "q3_replay" | "daily_upload") {
+  const key = `${source}:${date}`;
+  if (!heatCache.has(key)) {
     if (heatCache.size > 8) heatCache.delete(heatCache.keys().next().value as string);
+    const url =
+      source === "daily_upload"
+        ? `/api/daily/heatmap/${encodeURIComponent(date)}`
+        : `/api/operator/heatmap/${date}`;
     heatCache.set(
-      date,
-      fetch(`/api/operator/heatmap/${date}`).then((r) => r.json() as Promise<Heat>),
+      key,
+      fetch(url).then((r) => r.json() as Promise<Heat>),
     );
   }
-  return heatCache.get(date)!;
+  return heatCache.get(key)!;
 }
 
 type RGB = [number, number, number];
@@ -70,7 +75,7 @@ const css = (c: RGB) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 const SITE_NAMES: Record<string, string> = { unplaced: "Unplaced" };
 
-export function FleetHeatmap({ date, openDrive }: { date: string; openDrive: (id: string) => void }) {
+export function FleetHeatmap({ date, openDrive, source = "q3_replay" }: { date: string; openDrive: (id: string) => void; source?: "q3_replay" | "daily_upload" }) {
   const [layout, setLayout] = useState<Layout | null>(null);
   const [heat, setHeat] = useState<Heat | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number; drives: number[] } | null>(null);
@@ -83,11 +88,12 @@ export function FleetHeatmap({ date, openDrive }: { date: string; openDrive: (id
   }, []);
   useEffect(() => {
     let live = true;
-    loadHeat(date).then((h) => live && setHeat(h));
+    setHeat(null);
+    loadHeat(date, source).then((h) => live && setHeat(h));
     return () => {
       live = false;
     };
-  }, [date]);
+  }, [date, source]);
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;

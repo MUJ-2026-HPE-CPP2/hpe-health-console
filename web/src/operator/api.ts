@@ -55,6 +55,10 @@ export type DayData = {
   drive_logs_sample: LogRow[];
   outcomes: Outcomes;
   scores_available: boolean;
+  scoringNotice?: string | null;
+  outcomesNote?: string | null;
+  simulationOnly?: boolean;
+  scorer?: string | null;
 };
 export type Meta = {
   dates: string[];
@@ -73,8 +77,9 @@ export type HistoryDay = {
   actions: number;
   pending_approval: number;
   queued_tomorrow: number;
-  failures: number;
-  prevented: number;
+  failures: number | string;
+  prevented: number | string;
+  source?: string;
 };
 export type DriveData = {
   drive: {
@@ -140,6 +145,7 @@ export type ImportResult = {
   id: string;
   filename: string;
   accepted: boolean;
+  duplicate?: boolean;
   errors?: string[];
   warnings?: string[];
   date?: string;
@@ -169,8 +175,19 @@ export type ImportResult = {
     healthy_scored?: number;
     watch_line?: number;
     elapsed_s?: number;
+    mode?: string;
     scorer?: string;
-    recorded_check?: { recorded_drives: number; matched_drives: number; max_abs_difference: number | null; same: boolean };
+    simulation_only?: boolean;
+    scoring_notice?: string;
+    recorded_check?: {
+      recorded_drives: number;
+      matched_drives: number;
+      max_abs_difference: number | null;
+      median_abs_difference?: number | null;
+      correlation?: number | null;
+      same: boolean;
+      note?: string | null;
+    };
     recorded_day?: { index: number; actions: number; watch: number; protective: number; pending_approval: number; queued_tomorrow: number };
   };
 };
@@ -198,11 +215,12 @@ export const intakeApi = {
 
 
 export type DailyDate = { date: string; upload_id: string; filename?: string; scoring_status?: string };
-export type DailyHistoryDay = HistoryDay & { source: "daily_upload"; scoring_status: string; simulation_only: true };
+export type DailyHistoryDay = HistoryDay & { source: "daily_upload"; scoring_status: string; simulation_only: boolean };
 export type DailyDayData = {
   date: string;
   source: "daily_upload";
-  simulation_only: true;
+  simulation_only: boolean;
+  scorer?: string | null;
   scoring_status: string;
   scoring_notice: string;
   kpis: Record<string, number>;
@@ -260,7 +278,7 @@ export function adaptDailyDay(d: DailyDayData): DayData {
       stop_writes: 0, move_data: 0, retire: 0,
       protective: Number(d.kpis.protective ?? 0),
       pending_approval: Number(d.kpis.pending_approval ?? 0),
-      queued_tomorrow: 0,
+      queued_tomorrow: Number(d.kpis.queued_tomorrow ?? 0),
     },
     approvals, sites: d.sites, queue,
     drive_logs_sample: d.drive_logs_sample.map((r) => ({
@@ -274,5 +292,12 @@ export function adaptDailyDay(d: DailyDayData): DayData {
     })),
     outcomes: { failures: 0, prevented: 0, no_warning: 0, late_failures: 0, warned_failures: 0, false_alarms: 0 },
     scores_available: d.scoring_status === "done",
+    simulationOnly: d.simulation_only,
+    scorer: d.scorer ?? null,
+    scoringNotice: d.scoring_notice,
+    outcomesNote:
+      d.scoring_status === "done"
+        ? "Failures and prevented failures are not modelled for an uploaded day."
+        : d.scoring_notice || "Not scored.",
   };
 }

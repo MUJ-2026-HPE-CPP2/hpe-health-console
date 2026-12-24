@@ -5,7 +5,10 @@ SCORES ?=
 PORT ?= 8600
 HOST ?= 127.0.0.1
 
-.PHONY: web-build web-demo
+.PHONY: demo web-build web-demo
+
+# `make` serves the React operator console.
+demo: web-demo
 
 web-build:
 	cd web && npm ci && npm run build

@@ -26,19 +26,45 @@ class DailySimulationTests(unittest.TestCase):
     def _restore_cwd(self) -> None:
         os.chdir(self.previous_cwd)
 
-    def test_simulation_is_the_only_daily_scoring_mode(self) -> None:
-        day = dt.date(2026, 12, 1)
-        disabled = intake.scoring_plan(day, recorded=False, prior=0, need=30)
-        self.assertEqual(disabled["status"], "not_scored")
-        self.assertEqual(disabled["mode"], "synthetic_demo")
-        self.assertIn("Simulation scoring is disabled", disabled["reason"])
+    def test_frozen_model_is_the_default_when_thirty_days_are_stored(self) -> None:
+        day = dt.date(2026, 8, 16)
+        missing = intake.scoring_plan(day, recorded=False, prior=14, need=30)
+        self.assertEqual(missing["status"], "not_scored")
+        self.assertEqual(missing["mode"], "frozen_model")
+        self.assertIn("14 of 30", missing["reason"])
+        self.assertNotIn("synthetic_smart_heuristic", missing.get("scorer", ""))
+
+        ready = intake.scoring_plan(day, recorded=False, prior=30, need=30)
+        self.assertEqual(ready["status"], "ready")
+        self.assertEqual(ready["mode"], "frozen_model")
+        self.assertEqual(ready["scorer"], "frozen_runs/stack_chrono_h30_seed0")
+        self.assertFalse(ready["simulation_only"])
 
         os.environ["HPE_ENABLE_SYNTHETIC_SCORING"] = "1"
-        enabled = intake.scoring_plan(day, recorded=False, prior=3, need=30)
-        self.assertEqual(enabled["status"], "ready")
-        self.assertEqual(enabled["mode"], "synthetic_demo")
-        self.assertEqual(enabled["feature_window_days"], 30)
-        self.assertEqual(enabled["prior_history_days_available"], 3)
+        still_frozen = intake.scoring_plan(day, recorded=False, prior=30, need=30)
+        self.assertEqual(still_frozen["mode"], "frozen_model")
+        fallback = intake.scoring_plan(day, recorded=False, prior=3, need=30)
+        self.assertEqual(fallback["status"], "ready")
+        self.assertEqual(fallback["mode"], "synthetic_demo")
+        self.assertTrue(fallback["simulation_only"])
+        self.assertIn("not model scores", fallback["reason"])
+
+    def test_duplicate_upload_does_not_keep_a_second_copy(self) -> None:
+        csv_path = Path(self.temp_dir.name) / "day.csv"
+        csv_path.write_text(
+            "date,serial_number,model,capacity_bytes,datacenter,"
+            "smart_5_raw,smart_197_raw,smart_198_raw,smart_187_raw,smart_188_raw\n"
+            "2026-08-16,S1,ST8000NM0055,16000000000000,site-a,0,0,0,0,0\n"
+        )
+        with csv_path.open("rb") as handle:
+            first = intake.receive(handle, "day.csv")
+        self.assertTrue(first["accepted"])
+        with csv_path.open("rb") as handle:
+            second = intake.receive(handle, "day.csv")
+        self.assertTrue(second.get("duplicate"))
+        self.assertEqual(second["id"], first["id"])
+        self.assertEqual(len(list(Path("data/intake").glob("*/result.json"))), 1)
+        self.assertTrue(any("already uploaded" in warning for warning in second.get("warnings") or []))
 
     def test_simulation_builds_rolling_features_and_recommendations(self) -> None:
         day = dt.date(2026, 12, 1)

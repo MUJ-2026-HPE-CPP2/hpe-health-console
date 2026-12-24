@@ -11,8 +11,9 @@ __pycache__/
 node_modules/
 web/dist/
 
-# Uploads made on the Drive log intake page
+# Uploads made on the Drive log intake page, and the daily history built from them
 data/intake/
+data/drive_history/
 
 # The recorded replay (data/demo/q3_replay) and the daily scores
 # (data/tmp/demo_q3/daily_scores) are part of this repo and are not ignored.

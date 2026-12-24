@@ -1,16 +1,16 @@
 # Synthetic daily scoring demo
 
-This is an opt-in demonstration path for the daily CSV intake workflow. It exists so the upload, scoring-result, and site-breakdown UI can be demonstrated when the training-time feature-reference artifacts and complete historical feature window are not available locally.
+This is an opt-in demonstration path for a daily CSV the frozen model cannot score. The React console at http://127.0.0.1:8600 is the operator interface. A day with the prior 30 days on disk is scored with `frozen_runs/stack_chrono_h30_seed0` even when this flag is set.
 
 ## Enable
 
-Start the API with:
+Start the console with:
 
 ```bash
-HPE_ENABLE_SYNTHETIC_SCORING=1 python3 -m src.dashboards.web_api.app --host 127.0.0.1 --port 8600
+HPE_ENABLE_SYNTHETIC_SCORING=1 make web-demo
 ```
 
-With the flag absent or set to any value other than `1`, the normal frozen-model eligibility and scoring path is unchanged.
+The heuristic runs only when fewer than 30 prior days are stored, or the frozen model folder is missing. The page labels those numbers as simulation scores. With the flag absent or set to any value other than `1`, a day the frozen model cannot score stays not scored.
 
 ## How the demo score is produced
 
