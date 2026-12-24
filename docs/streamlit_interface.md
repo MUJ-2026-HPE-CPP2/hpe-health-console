@@ -1,6 +1,6 @@
-# Streamlit HPE Drive Health interface
+# Operator console
 
-Streamlit is the default local user interface. It starts the FastAPI service and the interactive browser app together.
+The React operator console is what `make` starts. Streamlit is not the default.
 
 ## Run locally
 
@@ -10,30 +10,17 @@ Install dependencies once:
 uv sync
 ```
 
-Start the application:
+Start the console:
 
 ```bash
 make
 ```
 
-Then open http://127.0.0.1:8501.
+Then open http://127.0.0.1:8600. The recorded Q3 replay opens on 4 September 2026.
 
-The default `make` target starts:
-- FastAPI on `127.0.0.1:8600`
-- Streamlit on `127.0.0.1:8501`
-- The recorded Q3 replay from `data/demo/q3_replay`
+`make web-demo SCORES=data/tmp/demo_q3/daily_scores` also loads the recorded daily scores so an uploaded day can be compared with them.
 
-Override ports or the replay bundle if needed:
-
-```bash
-make BUNDLE=data/demo/q3_replay PORT=8600 STREAMLIT_PORT=8501
-```
-
-To disable simulation scoring entirely (daily uploads will remain stored but will not receive scores):
-
-```bash
-make HPE_ENABLE_SYNTHETIC_SCORING=0
-```
+A daily upload is scored with the frozen model when the prior 30 days are stored. `HPE_ENABLE_SYNTHETIC_SCORING=1` turns on the SMART heuristic only for a day the frozen model cannot score, and those numbers are labelled as simulation scores.
 
 ## Pages
 

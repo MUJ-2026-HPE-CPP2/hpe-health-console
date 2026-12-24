@@ -84,12 +84,12 @@ export default function OperatorApp() {
       setDailyDates(daily);
       const requested = route.query.get("date");
       const isDaily = route.query.get("source") === "daily_upload";
-      if (requested && (isDaily ? daily.some((x) => x.date === requested) : m.dates.includes(requested))) {
+      if (isDaily && requested) {
         setDate(requested);
-        setSource(isDaily ? "daily_upload" : "q3_replay");
-      } else if (daily.length) {
-        setDate(daily[0].date);
         setSource("daily_upload");
+      } else if (requested && m.dates.includes(requested)) {
+        setDate(requested);
+        setSource("q3_replay");
       } else {
         setDate(m.default_date);
         setSource("q3_replay");
@@ -108,15 +108,23 @@ export default function OperatorApp() {
     };
   }, [date, source]);
 
+  useEffect(() => {
+    dailyOps.dates().then(setDailyDates).catch(() => undefined);
+  }, [route.page]);
+
   const navigate = useCallback(
     (path: string, d?: string | null, extra?: Record<string, string>) => {
       const q = new URLSearchParams();
       const dd = d === undefined ? date : d;
+      const requestedSource = extra?.source;
+      const nextSource = requestedSource === "daily_upload" || requestedSource === "q3_replay" ? requestedSource : source;
       if (dd) q.set("date", dd);
-      q.set("source", source);
-      for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
+      q.set("source", nextSource);
+      for (const [k, v] of Object.entries(extra || {})) if (v && k !== "source") q.set(k, v);
       const url = `${path}${q.toString() ? `?${q}` : ""}`;
       window.history.pushState({}, "", url);
+      if (dd) setDate(dd);
+      setSource(nextSource);
       setRoute(parseRoute());
       window.scrollTo(0, 0);
     },
@@ -127,6 +135,7 @@ export default function OperatorApp() {
     setDate(d);
     const q = new URLSearchParams(window.location.search);
     q.set("date", d);
+    q.set("source", source);
     window.history.replaceState({}, "", `${window.location.pathname}?${q}`);
   };
 
@@ -158,7 +167,15 @@ export default function OperatorApp() {
           {meta?.sample && <span className="ops-sample">SAMPLE DATA</span>}
         </div>
         <div className="ops-top-right">
-          <span className="ops-replay">{source === "daily_upload" ? "Daily upload · SIMULATION ONLY" : "Recorded replay · Q3 2026"}</span>
+          <span className="ops-replay">
+            {source === "daily_upload"
+              ? day?.simulationOnly
+                ? "Daily upload · simulation scores"
+                : day?.scores_available
+                  ? "Daily upload · frozen model"
+                  : "Daily upload · not scored"
+              : "Recorded replay · Q3 2026"}
+          </span>
           {dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date ?? dailyDates[0].date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
           {meta && date && (
             <div className="ops-date">
@@ -184,7 +201,7 @@ export default function OperatorApp() {
               </label>
               <button
                 aria-label="Next day"
-                disabled={idx < 0 || idx >= meta.dates.length - 1}
+                disabled={idx < 0 || idx >= (source === "daily_upload" ? dailyDates.length : meta.dates.length) - 1}
                 onClick={() => changeDate(source === "daily_upload" ? dailyDates[idx + 1].date : meta.dates[idx + 1])}
               >
                 ›
@@ -265,9 +282,13 @@ export default function OperatorApp() {
 
 type Nav = (path: string, d?: string | null, extra?: Record<string, string>) => void;
 
+function isPendingStatus(status: string): boolean {
+  return status === "Pending" || status.startsWith("Pending");
+}
+
 function StatusTag({ status, action }: { status: string; action: string }) {
   let cls = "done";
-  if (status === "Pending") cls = "pending";
+  if (isPendingStatus(status)) cls = "pending";
   else if (status === "Watching") cls = "watching";
   else if (action === "Stop writes") cls = "done-stop";
   else if (status === "Declined") cls = "declined";
@@ -275,7 +296,7 @@ function StatusTag({ status, action }: { status: string; action: string }) {
 }
 
 function effectiveStatus(r: QueueRow, date: string, decisions: Decisions): string {
-  if (r.status !== "Pending") return r.status;
+  if (!isPendingStatus(r.status)) return r.status;
   const d = decisions[`${date}|${r.drive_id}`];
   if (d === "approved") return "Approved";
   if (d === "declined") return "Declined";
@@ -368,7 +389,7 @@ const CHIPS: { key: string; label: string; match: (r: QueueRow) => boolean }[] =
   { key: "cordon", label: "Stop writes", match: (r) => r.kind === "cordon" },
   { key: "migrate", label: "Move data", match: (r) => r.kind === "migrate" },
   { key: "drain", label: "Retire", match: (r) => r.kind === "drain" },
-  { key: "pending", label: "Pending", match: (r) => r.kind === "review_requested" },
+  { key: "pending", label: "Pending", match: (r) => isPendingStatus(r.status) || r.kind === "review_requested" },
 ];
 
 function QueueTable({
@@ -494,13 +515,14 @@ function Operations({
   const k = day.kpis;
   const match = CHIPS.find((c) => c.key === chip)!.match;
   const filtered = day.queue.filter(match);
-  // Overview: pending first, then protective actions, then watches, so every kind is visible.
+  const pendingRow = (r: QueueRow) => isPendingStatus(r.status) || r.kind === "review_requested";
+  // Overview: pending first, then other protective actions, then watches.
   const rows =
     chip === "all"
       ? [
-          ...filtered.filter((r) => r.kind === "review_requested"),
-          ...filtered.filter((r) => ["drain", "migrate", "cordon"].includes(r.kind)).slice(0, 6),
-          ...filtered.filter((r) => r.kind === "warn").slice(0, 2),
+          ...filtered.filter(pendingRow),
+          ...filtered.filter((r) => !pendingRow(r) && ["drain", "migrate", "cordon"].includes(r.kind)).slice(0, 6),
+          ...filtered.filter((r) => r.kind === "warn" && !pendingRow(r)).slice(0, 2),
         ]
       : filtered;
   const openPending = day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length;
@@ -511,6 +533,7 @@ function Operations({
         <h1>Operations</h1>
         <span className="ops-day-label">{weekdayDate(day.date)}</span>
       </div>
+      {day.scoringNotice && <p className="ops-note">{day.scoringNotice}</p>}
       <div className="ops-kpis">
         <div className="ops-kpi">
           <div className="l">Drive logs</div>
@@ -581,6 +604,9 @@ function Operations({
         </section>
         <section className="ops-card">
           <h2>Outcomes</h2>
+          {day.outcomesNote ? (
+            <p className="ops-note">{day.outcomesNote}</p>
+          ) : (
           <dl className="ops-outcomes">
             <dt>Failures</dt>
             <dd className="num">{fmt(o.failures)}</dd>
@@ -599,6 +625,7 @@ function Operations({
             <dt>False alarms</dt>
             <dd className="num">{fmt(o.false_alarms)}</dd>
           </dl>
+          )}
         </section>
       </div>
     </>
@@ -824,8 +851,9 @@ function History({ selected, navigate, meta, source }: { selected: string; navig
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [qs, setQs] = useState<Record<string, number> | null>(null);
   useEffect(() => {
-    Promise.all([ops.history(), dailyOps.history().catch(() => ({ days: [] as any[] }))]).then(([h, daily]) => {
-      setDays([...h.days, ...daily.days.map((d) => ({ ...d, failures: 0, prevented: 0 }))].sort((a, b) => b.date.localeCompare(a.date)));
+    Promise.all([ops.history(), dailyOps.history().catch(() => ({ days: [] as HistoryDay[] }))]).then(([h, daily]) => {
+      const recorded = h.days.map((d) => ({ ...d, source: d.source ?? "q3_replay" }));
+      setDays([...recorded, ...daily.days].sort((a, b) => b.date.localeCompare(a.date) || String(a.source).localeCompare(String(b.source))));
       setQs(h.quarter_summary);
     });
   }, []);
@@ -863,6 +891,7 @@ function History({ selected, navigate, meta, source }: { selected: string; navig
           <thead>
             <tr>
               <th>Date</th>
+              <th>Source</th>
               <th className="r">Drive logs</th>
               <th className="r">At risk</th>
               <th className="r">Actions</th>
@@ -880,13 +909,14 @@ function History({ selected, navigate, meta, source }: { selected: string; navig
                 onClick={() => navigate("/operations", d.date, { source: (d as any).source === "daily_upload" ? "daily_upload" : "q3_replay" })}
               >
                 <td className="strong">{longDate(d.date)}</td>
+                <td>{d.source === "daily_upload" ? "Daily upload" : "Q3 replay"}</td>
                 <td className="r num">{fmt(d.drive_logs)}</td>
                 <td className="r num">{fmt(d.at_risk)}</td>
                 <td className="r num">{fmt(d.actions)}</td>
                 <td className="r num">{fmt(d.pending_approval)}</td>
                 <td className="r num">{fmt(d.queued_tomorrow)}</td>
-                <td className="r num">{fmt(d.failures)}</td>
-                <td className="r num green">{fmt(d.prevented)}</td>
+                <td className="r num">{typeof d.failures === "string" ? d.failures : fmt(d.failures)}</td>
+                <td className="r num green">{typeof d.prevented === "string" ? d.prevented : fmt(d.prevented)}</td>
               </tr>
             ))}
           </tbody>
@@ -1296,21 +1326,28 @@ function Intake({ navigate }: { navigate: Nav }) {
                       </div>
                     </div>
                     <p className="ink-small">
-                      SIMULATION ONLY — deterministic SMART-counter heuristic, not a trained-model prediction
-                      {res.history ? ` with the prior ${res.history.required_days} days` : ""}.
+                      {sc?.scoring_notice
+                        || (sc?.mode === "synthetic_demo"
+                          ? "Simulation scores from the SMART heuristic. These are not frozen-model scores."
+                          : `Scorer: ${sc?.scorer || "frozen model"}.`)}
+                      {sc?.mode === "synthetic_demo" && sc?.scoring_notice ? " These are not frozen-model scores." : ""}
                       {sc?.recorded_check &&
-                        (sc.recorded_check.same
-                          ? ` (Simulation results are illustrative; no hardware or operational action is executed.) Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
-                          : " Differs from the recorded replay scores.")}
+                        (sc.recorded_check.correlation != null
+                          ? ` Compared with ${fmt(sc.recorded_check.matched_drives)} recorded drives (correlation ${sc.recorded_check.correlation.toFixed(3)}, median absolute difference ${(sc.recorded_check.median_abs_difference ?? 0).toFixed(4)}).`
+                          : sc.recorded_check.same
+                            ? ` Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
+                            : " Differs from the recorded replay scores.")}
                     </p>
-                    {sc?.recorded_day && res.date && (
-                      <button className="ops-linkbtn" onClick={() => navigate("/operations", res.date)}>
+                    {res.date && (
+                      <button className="ops-linkbtn" onClick={() => navigate("/operations", res.date, { source: "daily_upload" })}>
                         Open {longDate(res.date)} in Operations ›
                       </button>
                     )}
                   </>
                 )}
-                {sc && (sc.status === "not_scored" || sc.status === "failed") && <p className="ink-small">{sc.reason}</p>}
+                {sc && (sc.status === "not_scored" || sc.status === "failed") && (
+                  <p className="ink-small">{sc.scoring_notice || sc.reason}</p>
+                )}
                 {sc && (sc.status === "running" || sc.status === "ready") && <p className="ink-small">Scoring…</p>}
               </section>
             </div>
