@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./operator.css";
 import { FleetHeatmap } from "./FleetHeatmap";
 import {
@@ -24,6 +24,24 @@ import {
 
 type Decision = "approved" | "declined";
 type Decisions = Record<string, Decision>;
+
+// Chromium left-aligns its calendar to the date input and draws it to the
+// right. The anchor is wider than that popup and is kept inside the viewport
+// so Friday, Saturday, and the month controls are not clipped.
+const CALENDAR_ANCHOR = 260;
+
+function placeDateAnchor(input: HTMLInputElement, host: HTMLElement) {
+  const rect = host.getBoundingClientRect();
+  const margin = 8;
+  const width = Math.min(CALENDAR_ANCHOR, Math.max(160, window.innerWidth - margin * 2));
+  let left = rect.right - width;
+  if (left < margin) left = margin;
+  const maxLeft = window.innerWidth - margin - width;
+  if (left > maxLeft) left = Math.max(margin, maxLeft);
+  input.style.left = `${left}px`;
+  input.style.top = `${rect.bottom + 4}px`;
+  input.style.width = `${width}px`;
+}
 
 const NAV = [
   { key: "operations", label: "Operations", path: "/operations" },
@@ -154,6 +172,35 @@ export default function OperatorApp() {
   const pendingOpen = day
     ? day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length
     : 0;
+  const dateRef = useRef<HTMLDivElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const input = dateInputRef.current;
+      const host = dateRef.current;
+      if (input && host) placeDateAnchor(input, host);
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [date, source, meta, dailyDates.length]);
+
+  const openDatePicker = () => {
+    const input = dateInputRef.current;
+    const host = dateRef.current;
+    if (!input || !host) return;
+    placeDateAnchor(input, host);
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  };
 
   const idx = source === "daily_upload" ? dailyDates.findIndex((d) => d.date === date) : (meta && date ? meta.dates.indexOf(date) : -1);
 
@@ -178,7 +225,7 @@ export default function OperatorApp() {
           </span>
           {dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date ?? dailyDates[0].date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
           {meta && date && (
-            <div className="ops-date">
+            <div className="ops-date" ref={dateRef}>
               <button
                 aria-label="Previous day"
                 disabled={idx <= 0}
@@ -186,19 +233,9 @@ export default function OperatorApp() {
               >
                 ‹
               </button>
-              <label>
-                <span>{longDate(date)}</span>
-                <input
-                  type="date"
-                  aria-label="Day"
-                  value={date}
-                  min={source === "daily_upload" ? dailyDates[0]?.date : meta.dates[0]}
-                  max={source === "daily_upload" ? dailyDates[dailyDates.length - 1]?.date : meta.dates[meta.dates.length - 1]}
-                  onChange={(e) => {
-                    if (source === "daily_upload" ? dailyDates.some((d) => d.date === e.target.value) : meta.dates.includes(e.target.value)) changeDate(e.target.value);
-                  }}
-                />
-              </label>
+              <button type="button" className="ops-date-label" aria-haspopup="dialog" aria-label={`Choose date, ${longDate(date)}`} onClick={openDatePicker}>
+                {longDate(date)}
+              </button>
               <button
                 aria-label="Next day"
                 disabled={idx < 0 || idx >= (source === "daily_upload" ? dailyDates.length : meta.dates.length) - 1}
@@ -206,6 +243,19 @@ export default function OperatorApp() {
               >
                 ›
               </button>
+              <input
+                ref={dateInputRef}
+                className="ops-date-input"
+                type="date"
+                tabIndex={-1}
+                aria-hidden="true"
+                value={date}
+                min={source === "daily_upload" ? dailyDates[0]?.date : meta.dates[0]}
+                max={source === "daily_upload" ? dailyDates[dailyDates.length - 1]?.date : meta.dates[meta.dates.length - 1]}
+                onChange={(e) => {
+                  if (source === "daily_upload" ? dailyDates.some((d) => d.date === e.target.value) : meta.dates.includes(e.target.value)) changeDate(e.target.value);
+                }}
+              />
             </div>
           )}
         </div>
