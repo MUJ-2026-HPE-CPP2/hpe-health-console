@@ -126,6 +126,36 @@ def create_app(
             raise HTTPException(404, "no such import")
         return intake.logs(iid, page=page, size=size, q=q, site=site)
 
+    # --- daily-upload operator views (separate from immutable Q3 replay) ---------------
+
+    @app.get("/api/daily/dates")
+    def daily_dates() -> list[dict[str, Any]]:
+        return intake.daily_console_dates()
+
+    @app.get("/api/daily/history")
+    def daily_history() -> dict[str, Any]:
+        return intake.daily_console_history()
+
+    @app.get("/api/daily/day/{day}")
+    def daily_operator_day(day: str) -> dict[str, Any]:
+        result = intake.daily_console_day(day)
+        if result is None:
+            raise HTTPException(404, "no accepted daily upload for this date")
+        return result
+
+    @app.get("/api/daily/logs/{day}")
+    def daily_operator_logs(
+        day: str,
+        q: str = "",
+        site: str = "",
+        page: int = Query(1, ge=1),
+        size: int = Query(50, ge=1, le=200),
+    ) -> dict[str, Any]:
+        result = intake.daily_console_logs(day, page=page, size=size, q=q, site=site)
+        if result is None:
+            raise HTTPException(404, "no accepted daily upload for this date")
+        return result
+
     def day(i: str) -> int:
         try:
             return svc.day_index(i)

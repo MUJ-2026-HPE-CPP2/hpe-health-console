@@ -1,0 +1,27 @@
+name: Streamlit application checks
+
+on:
+  push:
+    branches:
+      - feature/streamlit-default-on-daily-pipeline
+  pull_request:
+    branches:
+      - feature/daily-upload-pipeline
+
+jobs:
+  python-and-streamlit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - name: Install project and test dependencies
+        run: uv sync --extra dev --frozen
+      - name: Run backend tests
+        run: uv run pytest -q
+      - name: Check Streamlit entry point syntax
+        run: uv run python -m py_compile streamlit_app.py
+      - name: Check default launch target
+        run: make -n | grep -q "streamlit run streamlit_app.py"

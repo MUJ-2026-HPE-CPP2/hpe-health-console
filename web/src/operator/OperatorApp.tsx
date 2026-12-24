@@ -3,6 +3,9 @@ import "./operator.css";
 import { FleetHeatmap } from "./FleetHeatmap";
 import {
   DayData,
+  DailyDate,
+  adaptDailyDay,
+  dailyOps,
   DriveData,
   HistoryDay,
   ImportResult,
@@ -50,6 +53,8 @@ export default function OperatorApp() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [route, setRoute] = useState(parseRoute);
   const [date, setDate] = useState<string | null>(route.query.get("date"));
+  const [source, setSource] = useState<"q3_replay" | "daily_upload">(route.query.get("source") === "daily_upload" ? "daily_upload" : "q3_replay");
+  const [dailyDates, setDailyDates] = useState<DailyDate[]>([]);
   const [day, setDay] = useState<DayData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<Decisions>(() => {
@@ -66,6 +71,7 @@ export default function OperatorApp() {
       setRoute(r);
       const d = r.query.get("date");
       if (d) setDate(d);
+      setSource(r.query.get("source") === "daily_upload" ? "daily_upload" : "q3_replay");
     };
     window.addEventListener("popstate", onPop);
     document.title = "Drive Health · Operations";
@@ -73,39 +79,48 @@ export default function OperatorApp() {
   }, []);
 
   useEffect(() => {
-    ops
-      .meta()
-      .then((m) => {
-        setMeta(m);
-        setDate((d) => (d && m.dates.includes(d) ? d : m.default_date));
-      })
-      .catch(() => setError("The replay could not be loaded."));
+    Promise.all([ops.meta(), dailyOps.dates().catch(() => [])]).then(([m, daily]) => {
+      setMeta(m);
+      setDailyDates(daily);
+      const requested = route.query.get("date");
+      const isDaily = route.query.get("source") === "daily_upload";
+      if (requested && (isDaily ? daily.some((x) => x.date === requested) : m.dates.includes(requested))) {
+        setDate(requested);
+        setSource(isDaily ? "daily_upload" : "q3_replay");
+      } else if (daily.length) {
+        setDate(daily[0].date);
+        setSource("daily_upload");
+      } else {
+        setDate(m.default_date);
+        setSource("q3_replay");
+      }
+    }).catch(() => setError("The operator console could not be loaded."));
   }, []);
 
   useEffect(() => {
     if (!date) return;
     let live = true;
-    ops
-      .day(date)
+    (source === "daily_upload" ? dailyOps.day(date).then(adaptDailyDay) : ops.day(date))
       .then((d) => live && setDay(d))
       .catch(() => live && setError("This day could not be loaded."));
     return () => {
       live = false;
     };
-  }, [date]);
+  }, [date, source]);
 
   const navigate = useCallback(
     (path: string, d?: string | null, extra?: Record<string, string>) => {
       const q = new URLSearchParams();
       const dd = d === undefined ? date : d;
       if (dd) q.set("date", dd);
+      q.set("source", source);
       for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
       const url = `${path}${q.toString() ? `?${q}` : ""}`;
       window.history.pushState({}, "", url);
       setRoute(parseRoute());
       window.scrollTo(0, 0);
     },
-    [date],
+    [date, source],
   );
 
   const changeDate = (d: string) => {
@@ -125,13 +140,13 @@ export default function OperatorApp() {
     });
   };
 
-  const openDrive = (id: string) => navigate(`/operations/drives/${encodeURIComponent(id)}`);
+  const openDrive = (id: string) => { if (source !== "daily_upload") navigate(`/operations/drives/${encodeURIComponent(id)}`); };
 
   const pendingOpen = day
     ? day.approvals.filter((a) => !decisions[`${day.date}|${a.drive_id}`]).length
     : 0;
 
-  const idx = meta && date ? meta.dates.indexOf(date) : -1;
+  const idx = source === "daily_upload" ? dailyDates.findIndex((d) => d.date === date) : (meta && date ? meta.dates.indexOf(date) : -1);
 
   return (
     <div className="ops">
@@ -143,13 +158,14 @@ export default function OperatorApp() {
           {meta?.sample && <span className="ops-sample">SAMPLE DATA</span>}
         </div>
         <div className="ops-top-right">
-          <span className="ops-replay">Recorded replay · Q3 2026</span>
+          <span className="ops-replay">{source === "daily_upload" ? "Daily upload · SIMULATION ONLY" : "Recorded replay · Q3 2026"}</span>
+          {dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date ?? dailyDates[0].date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
           {meta && date && (
             <div className="ops-date">
               <button
                 aria-label="Previous day"
                 disabled={idx <= 0}
-                onClick={() => changeDate(meta.dates[idx - 1])}
+                onClick={() => changeDate(source === "daily_upload" ? dailyDates[idx - 1].date : meta.dates[idx - 1])}
               >
                 ‹
               </button>
@@ -159,17 +175,17 @@ export default function OperatorApp() {
                   type="date"
                   aria-label="Day"
                   value={date}
-                  min={meta.dates[0]}
-                  max={meta.dates[meta.dates.length - 1]}
+                  min={source === "daily_upload" ? dailyDates[0]?.date : meta.dates[0]}
+                  max={source === "daily_upload" ? dailyDates[dailyDates.length - 1]?.date : meta.dates[meta.dates.length - 1]}
                   onChange={(e) => {
-                    if (meta.dates.includes(e.target.value)) changeDate(e.target.value);
+                    if (source === "daily_upload" ? dailyDates.some((d) => d.date === e.target.value) : meta.dates.includes(e.target.value)) changeDate(e.target.value);
                   }}
                 />
               </label>
               <button
                 aria-label="Next day"
                 disabled={idx < 0 || idx >= meta.dates.length - 1}
-                onClick={() => changeDate(meta.dates[idx + 1])}
+                onClick={() => changeDate(source === "daily_upload" ? dailyDates[idx + 1].date : meta.dates[idx + 1])}
               >
                 ›
               </button>
@@ -223,7 +239,7 @@ export default function OperatorApp() {
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
           {!error && day && date && meta && route.page === "logs" && (
-            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} />
+            <DriveLogs date={date} meta={meta} openDrive={openDrive} initial={route.query} source={source} siteNames={day.sites.map((s) => s.site)} />
           )}
           {!error && day && date && route.page === "actions" && (
             <Actions day={day} openDrive={openDrive} decisions={decisions} />
@@ -232,10 +248,10 @@ export default function OperatorApp() {
             <Approvals day={day} openDrive={openDrive} decisions={decisions} decide={decide} />
           )}
           {!error && day && date && route.page === "sites" && (
-            <Sites day={day} navigate={navigate} openDrive={openDrive} />
+            <Sites day={day} navigate={navigate} openDrive={openDrive} source={source} />
           )}
           {!error && day && date && meta && route.page === "history" && (
-            <History selected={date} navigate={navigate} meta={meta} />
+            <History selected={date} navigate={navigate} meta={meta} source={source} />
           )}
           {!error && date && route.page === "drive" && route.drive && (
             <DrivePage id={route.drive} date={date} navigate={navigate} decisions={decisions} decide={decide} />
@@ -616,11 +632,15 @@ function DriveLogs({
   meta,
   openDrive,
   initial,
+  source,
+  siteNames,
 }: {
   date: string;
   meta: Meta;
   openDrive: (id: string) => void;
   initial: URLSearchParams;
+  source: "q3_replay" | "daily_upload";
+  siteNames: string[];
 }) {
   const [q, setQ] = useState(initial.get("q") || "");
   const [site, setSite] = useState(initial.get("site") || "");
@@ -633,14 +653,15 @@ function DriveLogs({
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
-      ops.logs(date, { q, site, risk, sort, page, size }).then((d) => live && setData(d));
+      (source === "daily_upload" ? dailyOps.logs(date, { q, site, page, size }).then((d) => ({ total: d.total, rows: d.rows.map((r) => ({ drive_id: String(r.drive_id ?? ""), site: (r.datacenter as string | null) ?? null, model: (r.drive_model as string | null) ?? null, risk: (r.p_fail as number | null) ?? null, reallocated_sectors: (r.smart_5_raw as number | null) ?? null, pending_sectors: (r.smart_197_raw as number | null) ?? null, offline_uncorrectable: (r.smart_198_raw as number | null) ?? null, reported_uncorrectable: (r.smart_187_raw as number | null) ?? null, power_on_hours: (r.smart_9_raw as number | null) ?? null })) })) : ops.logs(date, { q, site, risk, sort, page, size })).then((d) => live && setData(d));
     }, 150);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [date, q, site, risk, sort, page]);
-  const sites = meta.sites.filter((s) => s !== "unplaced").concat(meta.sites.includes("unplaced") ? ["unplaced"] : []);
+  }, [date, q, site, risk, sort, page, source]);
+  const availableSites = source === "daily_upload" ? siteNames : meta.sites;
+  const sites = availableSites.filter((s) => s !== "unplaced").concat(availableSites.includes("unplaced") ? ["unplaced"] : []);
   return (
     <>
       <div className="ops-title-row">
@@ -746,7 +767,7 @@ function Approvals({
   );
 }
 
-function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; openDrive: (id: string) => void }) {
+function Sites({ day, navigate, openDrive, source }: { day: DayData; navigate: Nav; openDrive: (id: string) => void; source: "q3_replay" | "daily_upload" }) {
   const sites = day.sites.filter((s) => s.at_risk > 0 || s.site !== "unplaced");
   const max = Math.max(1, ...sites.map((s) => s.at_risk));
   const total = sites.reduce((a, s) => a + s.at_risk, 0);
@@ -756,7 +777,7 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
         <h1>Sites</h1>
         <span className="ops-day-label">{weekdayDate(day.date)}</span>
       </div>
-      <FleetHeatmap date={day.date} openDrive={openDrive} />
+      {source === "q3_replay" && <FleetHeatmap date={day.date} openDrive={openDrive} />}
       <section className="ops-card">
         <div className="ops-card-head">
           <h2>At risk by site</h2>
@@ -799,12 +820,12 @@ function Sites({ day, navigate, openDrive }: { day: DayData; navigate: Nav; open
   );
 }
 
-function History({ selected, navigate, meta }: { selected: string; navigate: Nav; meta: Meta }) {
+function History({ selected, navigate, meta, source }: { selected: string; navigate: Nav; meta: Meta; source: "q3_replay" | "daily_upload" }) {
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [qs, setQs] = useState<Record<string, number> | null>(null);
   useEffect(() => {
-    ops.history().then((h) => {
-      setDays(h.days);
+    Promise.all([ops.history(), dailyOps.history().catch(() => ({ days: [] as any[] }))]).then(([h, daily]) => {
+      setDays([...h.days, ...daily.days.map((d) => ({ ...d, failures: 0, prevented: 0 }))].sort((a, b) => b.date.localeCompare(a.date)));
       setQs(h.quarter_summary);
     });
   }, []);
@@ -813,7 +834,7 @@ function History({ selected, navigate, meta }: { selected: string; navigate: Nav
       <div className="ops-title-row">
         <h1>History</h1>
         <span className="ops-day-label">
-          {longDate(meta.dates[0])} – {longDate(meta.dates[meta.dates.length - 1])}
+          Q3 replay and daily uploads
         </span>
       </div>
       {qs && (
@@ -854,9 +875,9 @@ function History({ selected, navigate, meta }: { selected: string; navigate: Nav
           <tbody>
             {(days ?? []).map((d) => (
               <tr
-                key={d.date}
-                className={`clickable${d.date === selected ? " selected" : ""}`}
-                onClick={() => navigate("/operations", d.date)}
+                key={d.date + String((d as any).source ?? "q3_replay")}
+                className={`clickable${d.date === selected && ((d as any).source === "daily_upload") === (source === "daily_upload") ? " selected" : ""}`}
+                onClick={() => navigate("/operations", d.date, { source: (d as any).source === "daily_upload" ? "daily_upload" : "q3_replay" })}
               >
                 <td className="strong">{longDate(d.date)}</td>
                 <td className="r num">{fmt(d.drive_logs)}</td>
@@ -1046,7 +1067,7 @@ function Intake({ navigate }: { navigate: Nav }) {
     intakeApi
       .list()
       .then((l) => {
-        const last = l.find((r) => r.accepted && r.recorded_backblaze_day);
+        const last = l.find((r) => r.accepted);
         if (last?.id) return intakeApi.get(last.id).then(setRes);
         return undefined;
       })
@@ -1098,7 +1119,7 @@ function Intake({ navigate }: { navigate: Nav }) {
   const sites = res?.site_breakdown ?? (res?.sites || []).map((s) => ({ ...s }) as { site: string; drive_logs: number; scored?: number; at_risk?: number });
   const maxLogs = Math.max(1, ...sites.map((s) => s.drive_logs));
   const maxAtRisk = Math.max(1, ...sites.map((s) => s.at_risk ?? 0));
-  const shownImports = list.filter((r) => r.accepted && r.recorded_backblaze_day);
+  const shownImports = list.filter((r) => r.accepted);
   const hiddenCount = list.length - shownImports.length;
   const importsToShow = showHidden ? list : shownImports;
   const received = (s?: string) => (s ? s.replace("T", " ").slice(0, 16) : "");
@@ -1275,11 +1296,11 @@ function Intake({ navigate }: { navigate: Nav }) {
                       </div>
                     </div>
                     <p className="ink-small">
-                      Frozen model, using the prepared feature history on disk
+                      SIMULATION ONLY — deterministic SMART-counter heuristic, not a trained-model prediction
                       {res.history ? ` with the prior ${res.history.required_days} days` : ""}.
                       {sc?.recorded_check &&
                         (sc.recorded_check.same
-                          ? ` Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
+                          ? ` (Simulation results are illustrative; no hardware or operational action is executed.) Matches the recorded replay scores for all ${fmt(sc.recorded_check.recorded_drives)} drives.`
                           : " Differs from the recorded replay scores.")}
                     </p>
                     {sc?.recorded_day && res.date && (
@@ -1336,7 +1357,7 @@ function Intake({ navigate }: { navigate: Nav }) {
                 <h2>Recent imports</h2>
                 {hiddenCount > 0 && (
                   <button className="ops-linkbtn" onClick={() => setShowHidden((v) => !v)}>
-                    {showHidden ? "Hide test uploads" : `${hiddenCount} test uploads hidden`}
+                    {showHidden ? "Hide rejected uploads" : `${hiddenCount} rejected uploads hidden`}
                   </button>
                 )}
               </div>
