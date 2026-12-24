@@ -11,17 +11,26 @@ vector from:
   day does not already cover that date
 
 It does not read `data/gold/features/part.parquet`. A day is not scored when any
-of the 30 calendar days before it is missing. Fleet-wide training references
-(the original model-family z-score table and the per-model attribute expectations)
-are not in this repo, so those two inputs are computed from the history used for
-the day. Seek error rate, temperature and UDMA CRC are absent from the recorded
-daily files; they stay empty unless the upload itself contains them.
+of the 30 calendar days before it is missing.
+
+To score a day the way the recorded pipeline did, the inputs are put in the
+gold feature table's column order, the model-family z-scores and per-model
+attribute expectations come from the tables in `reference/` (computed from rows
+before the feature-stats cutoff, 2026-04-21), and the history is read as far
+back as it is stored. When full Backblaze daily logs (bronze) are available,
+under `data/bronze/backblaze/` or a root named in `HPE_DAILY_FULL_HISTORY`,
+they supply seek error rate, temperature and UDMA CRC and the history before
+1 July 2026. Without them those three inputs are empty unless an upload
+contains them, and the history starts at the first recorded daily file.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +67,21 @@ MODEL_DIR = REPO_ROOT / "frozen_runs" / "stack_chrono_h30_seed0"
 RECORDED_SCORES = REPO_ROOT / "data" / "tmp" / "demo_q3" / "daily_scores"
 DRIVE_CATALOG = REPO_ROOT / "data" / "demo" / "q3_replay" / "drives.parquet"
 HISTORY_WINDOW_DAYS = 30
-BATCH_DRIVES = 20_000
+# Full Backblaze daily logs (bronze), optional. They carry seek error rate,
+# temperature and UDMA CRC, which the recorded daily score files do not, and
+# they can reach back before 1 July 2026. Two layouts are read:
+#   <root>/date=YYYY-MM-DD/drives.parquet      (one file per day)
+#   <root>/year=YYYY/month=MM/part.parquet     (one file per month)
+# HPE_DAILY_FULL_HISTORY adds roots (separated by the path separator). The
+# bronze folder is not part of the public repo; without it the scorer falls
+# back to stored uploads and the recorded daily files.
+FULL_HISTORY_ENV = "HPE_DAILY_FULL_HISTORY"
+DEFAULT_FULL_HISTORY_ROOTS = (REPO_ROOT / "data" / "bronze" / "backblaze",)
+REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
+ZSCORE_STATS_PATH = REFERENCE_DIR / "model_family_zscore_stats.parquet"
+EXPECTED_ATTRIBUTES_PATH = REFERENCE_DIR / "expected_by_model.parquet"
+CONTEXT_ATTRIBUTES = ("seek_error_rate", "temperature_celsius", "udma_crc_error_count")
+BATCH_DRIVES = 2_500  # longer history (back to Oct 2025) makes each drive batch ~7x taller
 
 PRIORITY = [
     "reallocated_sector_count",
@@ -89,6 +112,21 @@ RAW_ATTRIBUTE_ORDER = [
     "reallocation_event_count",
     "udma_crc_error_count",
 ]
+# Column order of the ten raw attributes in the gold feature table, which is the
+# order the frozen stack was trained on. Checked by scoring gold rows for
+# 16 Aug 2026 in this order: they reproduce the recorded Q3 scores exactly.
+GOLD_RAW_ATTRIBUTE_ORDER = [
+    "reported_uncorrectable_errors",
+    "offline_uncorrectable",
+    "power_on_hours",
+    "seek_error_rate",
+    "temperature_celsius",
+    "udma_crc_error_count",
+    "command_timeout",
+    "current_pending_sector_count",
+    "reallocated_sector_count",
+    "reallocation_event_count",
+]
 SMART_ID_BY_NAME = {name: smart_id for smart_id, name in STANDARD_SMART_ID_TO_CANONICAL.items()}
 ACTION_LABELS = {
     "monitor": "No action",
@@ -103,8 +141,17 @@ _MODEL: Any = None
 
 
 def model_feature_names() -> list[str]:
-    """The 246 inputs, in the order the frozen stack was trained on."""
-    names = list(RAW_ATTRIBUTE_ORDER) + [
+    """The 246 inputs, in the order the frozen stack was trained on.
+
+    The recorded pipeline (pipelines/score_replay_days.py through
+    src/agent/fleet.py::score_snapshot) takes the numeric columns of the gold
+    feature table in the table's own column order
+    (src/models/features.py::select_feature_columns). The gold table is not in
+    this repo, so that order is written out here. Only the ten raw attributes
+    at the front differ from any other grouping; the rest follows the order the
+    feature families are computed in.
+    """
+    names = list(GOLD_RAW_ATTRIBUTE_ORDER) + [
         "capacity_bytes",
         "schema_version",
         "capacity_gb",
@@ -161,8 +208,9 @@ def model_feature_names() -> list[str]:
     if len(names) != 246:
         raise RuntimeError(f"frozen feature list has {len(names)} columns, the model has 246")
     landmarks = {
-        0: "power_on_hours",
-        6: "temperature_celsius",
+        0: "reported_uncorrectable_errors",
+        2: "power_on_hours",
+        3: "seek_error_rate",
         10: "capacity_bytes",
         12: "capacity_gb",
         16: "telemetry_coverage_30d",
@@ -196,7 +244,11 @@ def _history_day(day: dt.date, history_root: Path) -> Path | None:
 
 
 def day_is_available(day: dt.date, history_root: Path) -> bool:
-    return _history_day(day, history_root) is not None or _recorded_day(day) is not None
+    return (
+        _history_day(day, history_root) is not None
+        or _recorded_day(day) is not None
+        or day in _full_history_index()
+    )
 
 
 def prior_dates(
@@ -331,23 +383,102 @@ def recorded_to_wide(frame: pl.DataFrame) -> pl.DataFrame:
     return frame.select(keep)
 
 
-def _read_day_wide(day: dt.date, history_root: Path) -> pl.DataFrame | None:
-    """Every drive stored for one calendar day. An upload wins over the recorded file."""
-    history = _history_day(day, history_root)
-    recorded = _recorded_day(day)
-    if history is None and recorded is None:
+def full_history_roots() -> list[Path]:
+    roots: list[Path] = []
+    for item in os.environ.get(FULL_HISTORY_ENV, "").split(os.pathsep):
+        if item.strip():
+            roots.append(Path(item.strip()))
+    roots.extend(DEFAULT_FULL_HISTORY_ROOTS)
+    return [root for root in roots if root.is_dir()]
+
+
+_FULL_INDEX: dict[tuple[str, ...], dict[dt.date, tuple[Path, bool]]] = {}
+
+
+def _full_history_index() -> dict[dt.date, tuple[Path, bool]]:
+    """Every day in the full-history roots: date -> (file, file_is_monthly)."""
+    roots = full_history_roots()
+    key = tuple(str(root) for root in roots)
+    if key in _FULL_INDEX:
+        return _FULL_INDEX[key]
+    index: dict[dt.date, tuple[Path, bool]] = {}
+    for root in roots:
+        for path in sorted(root.glob("date=*/drives.parquet")):
+            try:
+                day = dt.date.fromisoformat(path.parent.name.split("=", 1)[1])
+            except ValueError:
+                continue
+            index.setdefault(day, (path, False))
+        for path in sorted(root.glob("year=*/month=*/part.parquet")):
+            try:
+                year = int(path.parent.parent.name.split("=", 1)[1])
+                month = int(path.parent.name.split("=", 1)[1])
+                days = pl.scan_parquet(path).select(pl.col("date").cast(pl.Date).unique()).collect()
+            except (ValueError, pl.exceptions.PolarsError):
+                continue
+            for day in days["date"].to_list():
+                if day is not None and day.year == year and day.month == month:
+                    index.setdefault(day, (path, True))
+    _FULL_INDEX.clear()
+    _FULL_INDEX[key] = index
+    return index
+
+
+def _read_full_day(day: dt.date) -> pl.DataFrame | None:
+    entry = _full_history_index().get(day)
+    if entry is None:
         return None
-    path = history if history is not None else recorded
-    assert path is not None
-    frame = pl.read_parquet(path)
-    if "drive_id" in frame.columns:
-        frame = frame.with_columns(
-            pl.col("drive_id").cast(pl.String).str.strip_chars().str.to_uppercase()
-        )
-    wide = bronze_to_wide(frame) if history is not None else recorded_to_wide(frame)
+    path, monthly = entry
+    lazy = pl.scan_parquet(path)
+    if monthly:
+        lazy = lazy.filter(pl.col("date").cast(pl.Date) == day)
+    wide = bronze_to_wide(lazy.collect())
     if wide.is_empty():
         return None
     return wide.unique(subset=["drive_id", "date"], keep="last")
+
+
+def _read_day_wide(day: dt.date, history_root: Path) -> pl.DataFrame | None:
+    """Every drive stored for one calendar day.
+
+    An uploaded day wins. Where the upload does not carry seek error rate,
+    temperature or UDMA CRC (for example a file exported from the recorded
+    daily scores), those three are filled from the full daily log for the same
+    drive and day when one is stored. Otherwise the full daily log is used,
+    then the recorded daily file.
+    """
+    history = _history_day(day, history_root)
+    full = _read_full_day(day)
+    if history is not None:
+        wide = bronze_to_wide(pl.read_parquet(history))
+        if full is not None and wide.height:
+            wide = _fill_context(wide, full)
+    elif full is not None:
+        wide = full
+    else:
+        recorded = _recorded_day(day)
+        if recorded is None:
+            return None
+        wide = recorded_to_wide(pl.read_parquet(recorded))
+    if wide.is_empty():
+        return None
+    return wide.unique(subset=["drive_id", "date"], keep="last")
+
+
+def _fill_context(upload: pl.DataFrame, full: pl.DataFrame) -> pl.DataFrame:
+    """Fill context attributes the upload left empty from the full daily log."""
+    fill = [
+        name
+        for name in CONTEXT_ATTRIBUTES
+        if name in upload.columns and (upload[name].null_count() == upload.height)
+    ]
+    if not fill or full.is_empty():
+        return upload
+    source = full.select("drive_id", *[pl.col(name).alias(name + "__full") for name in fill])
+    joined = upload.join(source.unique(subset=["drive_id"], keep="last"), on="drive_id", how="left")
+    return joined.with_columns(
+        [pl.col(name + "__full").cast(pl.Float64).alias(name) for name in fill]
+    ).drop([name + "__full" for name in fill])
 
 
 def _source_dates(day: dt.date, history_root: Path) -> list[dt.date]:
@@ -365,6 +496,7 @@ def _source_dates(day: dt.date, history_root: Path) -> list[dt.date]:
                 dates.add(dt.date.fromisoformat(path.stem.split("=", 1)[1]))
             except ValueError:
                 continue
+    dates.update(_full_history_index())
     return sorted(d for d in dates if d <= day)
 
 
@@ -547,9 +679,14 @@ def _compare(scored: pl.DataFrame, day: dt.date) -> dict[str, Any] | None:
         "recorded_at_risk": int((both["recorded"] >= warn).sum()),
         "scored_at_risk": int((both["p_fail"] >= warn).sum()),
         "note": (
-            "Compared with the recorded Q3 scores for this day. "
-            "They are not identical: the recorded daily files omit seek error rate, temperature "
-            "and UDMA CRC, and the training-time fleet statistics are not in this checkout."
+            "Compared with the recorded Q3 scores for this day."
+            if full_history_roots()
+            else (
+                "Compared with the recorded Q3 scores for this day. "
+                "Without the full daily logs (bronze), seek error rate, temperature and UDMA CRC "
+                "are empty unless the upload contains them, and the history starts later than "
+                "the history the recorded scores were built from."
+            )
         ),
     }
 
@@ -572,10 +709,14 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
     if not ids:
         raise ValueError(f"The upload for {day.isoformat()} has no drives.")
     dates = _source_dates(day, history_root)
-    catalog = _load_catalog()
-    # Attribute expectations from the uploaded day itself (one row per drive).
-    uploaded = bronze_to_wide(pl.read_parquet(current))
-    expected = model_expected_attributes(uploaded.lazy(), PRIORITY) if uploaded.height else None
+    # Attribute expectations: the table the gold feature pipeline computed from
+    # rows before the feature-stats cutoff, shipped in reference/. Only when that
+    # file is missing, fall back to the uploaded day itself.
+    if EXPECTED_ATTRIBUTES_PATH.is_file():
+        expected = pl.read_parquet(EXPECTED_ATTRIBUTES_PATH)
+    else:
+        uploaded = bronze_to_wide(pl.read_parquet(current))
+        expected = model_expected_attributes(uploaded.lazy(), PRIORITY) if uploaded.height else None
     names = model_feature_names()
     # The z-score inputs are the rolling means, which are not themselves named in a
     # way `model_family_zscore_plan` can see until a frame exists. The plan is fixed.
@@ -608,23 +749,48 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
                 part.write_parquet(path, compression="zstd")
                 batch_files.setdefault(index, []).append(path)
         paths: list[Path] = []
+        expected_path = tmp_dir / "expected_by_model.parquet"
+        if expected is not None:
+            expected.write_parquet(expected_path)
         for index, day_paths in batch_files.items():
-            history = pl.concat(
-                [pl.read_parquet(path) for path in day_paths], how="diagonal_relaxed"
-            ).sort("date")
-            gold = _build_features(history, catalog, expected).filter(pl.col("date") == day)
+            # Each batch is built in a child process. With history back to
+            # October 2025 a batch is several million drive-days, and the
+            # feature functions leave freed memory with the allocator; running
+            # them in a child returns it when the child exits.
+            path = tmp_dir / f"batch_{index}.parquet"
+            listing = tmp_dir / f"batch_{index}.txt"
+            listing.write_text("\n".join(str(item) for item in day_paths))
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "src.dashboards.web_api.frozen_score",
+                    str(listing),
+                    day.isoformat(),
+                    str(path),
+                    str(expected_path) if expected is not None else "-",
+                ],
+                check=True,
+                cwd=REPO_ROOT,
+            )
+            gold = pl.read_parquet(path)
             if gold.is_empty():
                 continue
-            path = tmp_dir / f"batch_{index}.parquet"
-            gold.write_parquet(path, compression="zstd")
             paths.append(path)
             present = [column for column in mean_cols if column in gold.columns]
             mean_parts.append(gold.select(["model_family", *present]))
         if not paths:
             raise ValueError(f"No drive rows could be built for {day.isoformat()}.")
-        stats = model_family_zscore_stats(
-            pl.concat(mean_parts, how="diagonal_relaxed").lazy(), plan
-        )
+        # Original per-family scaling from rows before the feature-stats cutoff.
+        # Without the reference file, scale by the history used for this day.
+        if ZSCORE_STATS_PATH.is_file():
+            stats = pl.read_parquet(ZSCORE_STATS_PATH)
+            zscore_source = "original per-family scaling (rows before 2026-04-21)"
+        else:
+            stats = model_family_zscore_stats(
+                pl.concat(mean_parts, how="diagonal_relaxed").lazy(), plan
+            )
+            zscore_source = "per-family scaling computed from the history used for this day"
         model = _load_model()
         for path in paths:
             gold = pl.read_parquet(path)
@@ -643,6 +809,10 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
         "feature_columns": 246,
         "feature_window_days": HISTORY_WINDOW_DAYS,
         "prior_history_days_available": check["prior"],
+        "history_from": dates[0].isoformat() if dates else None,
+        "history_days_used": len(dates),
+        "full_daily_logs": [str(root) for root in full_history_roots()],
+        "zscore_scaling": zscore_source,
         "watch_line": thresholds["warn"],
         "action_thresholds": thresholds,
         "actions_per_day": per_day,
@@ -653,14 +823,7 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
             f"Frozen model {MODEL_DIR.name}. Features were built from this upload and the prior "
             f"{HISTORY_WINDOW_DAYS} days. Nothing here is sent to hardware."
         ),
-        "limitations": [
-            "Seek error rate, temperature and UDMA CRC are not in the recorded daily files, "
-            "so those inputs are empty unless the upload contains them.",
-            "Model-family z-scores and per-model attribute expectations are computed from "
-            "the history used for this day, not from the original training-cutoff tables.",
-            "How long since a counter last increased only sees history stored in this checkout. "
-            "Recorded daily files start on 1 July 2026.",
-        ],
+        "limitations": _limitations(dates),
     }
     compared = _compare(scored, day)
     if compared is not None:
@@ -678,3 +841,46 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
         "feature_maturity",
     ]
     return scored.select([column for column in keep if column in scored.columns]), info
+
+
+def _limitations(dates: list[dt.date]) -> list[str]:
+    """What still differs from the recorded pipeline, given the history that was used."""
+    out: list[str] = []
+    if full_history_roots():
+        out.append(
+            "Full daily logs are available, so seek error rate, temperature and UDMA CRC "
+            "are filled in where an upload does not contain them."
+        )
+    else:
+        out.append(
+            "Full daily logs (bronze) are not in this checkout. Seek error rate, temperature "
+            "and UDMA CRC are empty unless an upload contains them."
+        )
+    if dates and dates[0] > dt.date(2025, 10, 1):
+        out.append(
+            f"History starts on {dates[0].isoformat()}. The recorded scores were built from "
+            "history back to 2025-10-01, so how long since a counter last increased can differ."
+        )
+    if not ZSCORE_STATS_PATH.is_file():
+        out.append(
+            "The original model-family z-score table is missing, so z-scores are scaled by "
+            "the history used for this day."
+        )
+    return out
+
+
+def _build_batch_main(argv: list[str]) -> None:
+    """Child-process entry: build one drive batch of features for `day`."""
+    listing, day_text, out, expected_path = argv
+    day_paths = [Path(item) for item in Path(listing).read_text().split()]
+    day = dt.date.fromisoformat(day_text)
+    expected = pl.read_parquet(expected_path) if expected_path != "-" else None
+    history = pl.concat([pl.read_parquet(item) for item in day_paths], how="diagonal_relaxed").sort(
+        "date"
+    )
+    gold = _build_features(history, _load_catalog(), expected).filter(pl.col("date") == day)
+    gold.write_parquet(out, compression="zstd")
+
+
+if __name__ == "__main__":
+    _build_batch_main(sys.argv[1:])

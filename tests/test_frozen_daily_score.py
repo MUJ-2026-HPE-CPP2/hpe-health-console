@@ -22,7 +22,10 @@ class FrozenFeatureOrderTests(unittest.TestCase):
     def test_feature_names_match_the_frozen_matrix(self) -> None:
         names = model_feature_names()
         self.assertEqual(len(names), 246)
-        self.assertEqual(names[0], "power_on_hours")
+        # Gold feature table order, which the recorded pipeline feeds the model.
+        self.assertEqual(names[0], "reported_uncorrectable_errors")
+        self.assertEqual(names[2], "power_on_hours")
+        self.assertEqual(names[3], "seek_error_rate")
         self.assertEqual(names[167], "active_defect_total")
         self.assertEqual(names[171], "active_defect_velocity_30d")
         self.assertEqual(names[174], "current_pending_sector_count_days_since_last_increase")
