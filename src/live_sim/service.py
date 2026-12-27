@@ -178,6 +178,56 @@ def _watch_path() -> Path:
     return _root() / "scored" / "watch.json"
 
 
+def day_hidden_check(day: dt.date, root: Path | None = None) -> dict[str, Any] | None:
+    """Compare one scored day with hidden failures that happen after that day."""
+    folder = (root or _root()) / "scored"
+    path = folder / f"date={day.isoformat()}.parquet"
+    watch_file = folder / "watch.json"
+    if not path.is_file() or not watch_file.is_file():
+        return None
+    frame = pl.read_parquet(path)
+    watch = float(json.loads(watch_file.read_text())["watch_line"])
+    truth = {
+        row["drive_id"]: dt.date.fromisoformat(row["failure_date"])
+        for row in read_hidden_truth(root or _root())
+    }
+    caught = missed = prevented = 0
+    considered = 0
+    for drive_id, failure in truth.items():
+        if day >= failure:
+            continue
+        considered += 1
+        match = frame.filter(pl.col("drive_id") == drive_id)
+        if match.is_empty():
+            missed += 1
+            continue
+        risk = match["p_fail"][0]
+        action = match["action"][0] if "action" in match.columns else None
+        saw_risk = risk is not None and float(risk) >= watch
+        if saw_risk:
+            caught += 1
+            if action in PROTECTIVE:
+                prevented += 1
+        else:
+            missed += 1
+    protected: set[str] = set()
+    if "action" in frame.columns:
+        acted = frame.filter(pl.col("action").is_in(list(PROTECTIVE)))
+        protected.update(drive for drive in acted["drive_id"].to_list() if drive not in truth)
+    return {
+        "ready": True,
+        "caught": caught,
+        "missed": missed,
+        "prevented": prevented,
+        "false_alarms": len(protected),
+        "hidden_failures": considered,
+        "reason": (
+            "This day's scores compared with hidden failures that happen later. "
+            "Nothing was sent to hardware."
+        ),
+    }
+
+
 def hidden_failure_check(root: Path, meta_doc: dict[str, Any]) -> dict[str, Any] | None:
     """Compare scored days with the hidden file. Empty until all 30 days are scored."""
     folder = root / "scored"
@@ -357,7 +407,13 @@ def _job_view(
             "phase": job.get("phase") or "idle",
             "message": job.get("message") or base["message"],
             "rows": rows[:revealed],
-            "actions": list(job.get("actions") or []) if job.get("phase") == "done" else [],
+            "actions": (
+                list(job.get("actions") or [])
+                if job.get("phase") == "done"
+                else list(job.get("pending_actions") or [])
+                if job.get("phase") == "scoring"
+                else []
+            ),
             "revealed": revealed,
             "total": len(rows),
             "pending_drive": None
@@ -368,6 +424,10 @@ def _job_view(
             "scorer": job.get("scorer"),
         }
     )
+    if base["phase"] == "done":
+        base["day_check"] = day_hidden_check(day)
+    else:
+        base["day_check"] = None
     return base
 
 
@@ -515,6 +575,11 @@ def start(day_index: int) -> dict[str, Any]:
         }
     with _job_lock:
         current = _jobs.get(str(day_index))
+        if current is None:
+            finished = _finished_job(day_index, stored)
+            if finished is not None:
+                _jobs[str(day_index)] = finished
+                current = finished
         if current and current.get("phase") in ("features", "scoring", "done"):
             view = _job_view(current, day_index, stored)
         elif _worker is not None and _worker.is_alive():

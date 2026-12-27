@@ -435,3 +435,59 @@
   .ls-split, .ls-head { display: block; }
   .ls-controls { justify-content: flex-start; margin-top: 10px; }
 }
+
+.ls-parallel { margin-top: 16px; }
+.ls-loop {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.ls-loop li {
+  border: 1px solid #e6eaea;
+  border-radius: 10px;
+  padding: 10px 8px;
+  background: #fbfcfc;
+  min-height: 92px;
+  position: relative;
+}
+.ls-loop li i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e7eeed;
+  color: #5d6b6b;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.ls-loop li b { display: block; font-size: 13px; }
+.ls-loop li span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.ls-loop li.done { border-color: #9ad9c8; background: #f4fbf8; }
+.ls-loop li.done i { background: #01a982; color: white; }
+.ls-loop li.active { border-color: #01a982; background: #e9f8f3; box-shadow: 0 0 0 2px #01a982 inset; }
+.ls-loop li.active i { background: #01a982; color: white; }
+.ls-loop-back {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ls-loop-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ls-loop-now span {
+  border: 1px solid #d5e4df;
+  background: #f7fbf9;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
