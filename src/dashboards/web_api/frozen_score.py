@@ -243,28 +243,38 @@ def _history_day(day: dt.date, history_root: Path) -> Path | None:
     return path if path.is_file() else None
 
 
-def day_is_available(day: dt.date, history_root: Path) -> bool:
-    return (
-        _history_day(day, history_root) is not None
-        or _recorded_day(day) is not None
-        or day in _full_history_index()
-    )
+def day_is_available(
+    day: dt.date, history_root: Path, *, include_recorded: bool = True
+) -> bool:
+    if _history_day(day, history_root) is not None:
+        return True
+    if not include_recorded:
+        return False
+    return _recorded_day(day) is not None or day in _full_history_index()
 
 
 def prior_dates(
-    day: dt.date, history_root: Path, *, need: int = HISTORY_WINDOW_DAYS
+    day: dt.date,
+    history_root: Path,
+    *,
+    need: int = HISTORY_WINDOW_DAYS,
+    include_recorded: bool = True,
 ) -> list[dt.date]:
     """Calendar days before `day` that are on disk, walking back `need` days."""
     found = []
     for offset in range(1, need + 1):
         previous = day - dt.timedelta(days=offset)
-        if day_is_available(previous, history_root):
+        if day_is_available(previous, history_root, include_recorded=include_recorded):
             found.append(previous)
     return found
 
 
 def eligibility(
-    day: dt.date, history_root: Path, *, need: int = HISTORY_WINDOW_DAYS
+    day: dt.date,
+    history_root: Path,
+    *,
+    need: int = HISTORY_WINDOW_DAYS,
+    include_recorded: bool = True,
 ) -> dict[str, Any]:
     """Whether the frozen model can score `day` from stored history."""
     if not model_available():
@@ -273,7 +283,7 @@ def eligibility(
             "prior": 0,
             "reason": "The frozen model folder is not in this checkout.",
         }
-    found = prior_dates(day, history_root, need=need)
+    found = prior_dates(day, history_root, need=need, include_recorded=include_recorded)
     if len(found) < need:
         missing = need - len(found)
         return {
@@ -438,7 +448,9 @@ def _read_full_day(day: dt.date) -> pl.DataFrame | None:
     return wide.unique(subset=["drive_id", "date"], keep="last")
 
 
-def _read_day_wide(day: dt.date, history_root: Path) -> pl.DataFrame | None:
+def _read_day_wide(
+    day: dt.date, history_root: Path, *, include_recorded: bool = True
+) -> pl.DataFrame | None:
     """Every drive stored for one calendar day.
 
     An uploaded day wins. Where the upload does not carry seek error rate,
@@ -448,11 +460,13 @@ def _read_day_wide(day: dt.date, history_root: Path) -> pl.DataFrame | None:
     then the recorded daily file.
     """
     history = _history_day(day, history_root)
-    full = _read_full_day(day)
+    full = _read_full_day(day) if include_recorded else None
     if history is not None:
         wide = bronze_to_wide(pl.read_parquet(history))
         if full is not None and wide.height:
             wide = _fill_context(wide, full)
+    elif not include_recorded:
+        return None
     elif full is not None:
         wide = full
     else:
@@ -481,8 +495,14 @@ def _fill_context(upload: pl.DataFrame, full: pl.DataFrame) -> pl.DataFrame:
     ).drop([name + "__full" for name in fill])
 
 
-def _source_dates(day: dt.date, history_root: Path) -> list[dt.date]:
-    """Every stored day up to `day`, so counters that moved before the 30-day window still count."""
+def _source_dates(
+    day: dt.date, history_root: Path, *, include_recorded: bool = True
+) -> list[dt.date]:
+    """Every stored day up to `day`, so counters that moved before the 30-day window still count.
+
+    `include_recorded=False` reads only `history_root`. The live simulation uses that so a
+    one-site run does not scan the full recorded fleet.
+    """
     dates: set[dt.date] = set()
     if history_root.exists():
         for manifest in history_root.glob("date=*/manifest.json"):
@@ -490,13 +510,14 @@ def _source_dates(day: dt.date, history_root: Path) -> list[dt.date]:
                 dates.add(dt.date.fromisoformat(json.loads(manifest.read_text())["date"]))
             except (OSError, ValueError, KeyError, json.JSONDecodeError):
                 continue
-    if RECORDED_SCORES.exists():
+    if include_recorded and RECORDED_SCORES.exists():
         for path in RECORDED_SCORES.glob("date=*.parquet"):
             try:
                 dates.add(dt.date.fromisoformat(path.stem.split("=", 1)[1]))
             except ValueError:
                 continue
-    dates.update(_full_history_index())
+    if include_recorded:
+        dates.update(_full_history_index())
     return sorted(d for d in dates if d <= day)
 
 
@@ -691,9 +712,15 @@ def _compare(scored: pl.DataFrame, day: dt.date) -> dict[str, Any] | None:
     }
 
 
-def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
-    """Build features and score every drive stored for `day`."""
-    check = eligibility(day, history_root)
+def score_day(
+    day: dt.date, *, history_root: Path, include_recorded: bool = True
+) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """Build features and score every drive stored for `day`.
+
+    `include_recorded=False` scores only the files under `history_root`. Daily upload
+    keeps the default, which also reads the recorded Q3 days.
+    """
+    check = eligibility(day, history_root, include_recorded=include_recorded)
     if not check["ok"]:
         raise ValueError(check["reason"])
     current = _history_day(day, history_root)
@@ -708,7 +735,7 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
     )
     if not ids:
         raise ValueError(f"The upload for {day.isoformat()} has no drives.")
-    dates = _source_dates(day, history_root)
+    dates = _source_dates(day, history_root, include_recorded=include_recorded)
     # Attribute expectations: the table the gold feature pipeline computed from
     # rows before the feature-stats cutoff, shipped in reference/. Only when that
     # file is missing, fall back to the uploaded day itself.
@@ -736,7 +763,7 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
         # Read each stored day once, then split it across drive batches.
         batch_files: dict[int, list[Path]] = {}
         for source_day in dates:
-            wide = _read_day_wide(source_day, history_root)
+            wide = _read_day_wide(source_day, history_root, include_recorded=include_recorded)
             if wide is None or wide.is_empty():
                 continue
             wide = wide.filter(pl.col("drive_id").is_in(ids))
@@ -839,6 +866,7 @@ def score_day(day: dt.date, *, history_root: Path) -> tuple[pl.DataFrame, dict[s
         "result_type",
         "feature_confidence",
         "feature_maturity",
+        "stale_telemetry_flag",
     ]
     return scored.select([column for column in keep if column in scored.columns]), info
 

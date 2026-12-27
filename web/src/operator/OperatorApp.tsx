@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./operator.css";
 import { FleetHeatmap } from "./FleetHeatmap";
+import { LiveSim } from "./LiveSim";
+import { PipelinePage } from "./PipelinePage";
 import {
   DayData,
   DailyDate,
@@ -52,6 +54,12 @@ const NAV = [
   { key: "history", label: "History", path: "/operations/history" },
 ];
 
+const SETUP = [
+  { key: "intake", label: "Drive log intake", path: "/operations/intake" },
+  { key: "live", label: "Live simulation", path: "/operations/live" },
+  { key: "pipeline", label: "Pipeline and agent", path: "/operations/pipeline" },
+];
+
 function parseRoute() {
   const p = window.location.pathname.replace(/\/+$/, "") || "/operations";
   const q = new URLSearchParams(window.location.search);
@@ -64,6 +72,8 @@ function parseRoute() {
   else if (p === "/operations/sites") page = "sites";
   else if (p === "/operations/history") page = "history";
   else if (p === "/operations/intake") page = "intake";
+  else if (p === "/operations/live") page = "live";
+  else if (p === "/operations/pipeline") page = "pipeline";
   return { page, drive: m ? decodeURIComponent(m[1]) : null, query: q };
 }
 
@@ -75,6 +85,7 @@ export default function OperatorApp() {
   const [dailyDates, setDailyDates] = useState<DailyDate[]>([]);
   const [day, setDay] = useState<DayData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [simStatus, setSimStatus] = useState("Synthetic logs · one site");
   const [decisions, setDecisions] = useState<Decisions>(() => {
     try {
       return JSON.parse(sessionStorage.getItem("ops-decisions") || "{}") as Decisions;
@@ -92,9 +103,17 @@ export default function OperatorApp() {
       setSource(r.query.get("source") === "daily_upload" ? "daily_upload" : "q3_replay");
     };
     window.addEventListener("popstate", onPop);
-    document.title = "Drive Health · Operations";
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      live: "Drive Health · Live simulation",
+      pipeline: "Drive Health · Pipeline and agent",
+      intake: "Drive Health · Drive log intake",
+    };
+    document.title = titles[route.page] || "Drive Health · Operations";
+  }, [route.page]);
 
   useEffect(() => {
     Promise.all([ops.meta(), dailyOps.dates().catch(() => [])]).then(([m, daily]) => {
@@ -203,6 +222,7 @@ export default function OperatorApp() {
   };
 
   const idx = source === "daily_upload" ? dailyDates.findIndex((d) => d.date === date) : (meta && date ? meta.dates.indexOf(date) : -1);
+  const simPage = route.page === "live" || route.page === "pipeline";
 
   return (
     <div className="ops">
@@ -214,17 +234,25 @@ export default function OperatorApp() {
           {meta?.sample && <span className="ops-sample">SAMPLE DATA</span>}
         </div>
         <div className="ops-top-right">
-          <span className="ops-replay">
-            {source === "daily_upload"
-              ? day?.simulationOnly
-                ? "Daily upload · simulation scores"
-                : day?.scores_available
-                  ? "Daily upload · frozen model"
-                  : "Daily upload · not scored"
-              : "Recorded replay · Q3 2026"}
-          </span>
-          {dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date ?? dailyDates[0].date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
-          {meta && date && (
+          {simPage && (
+            <span className="ops-replay ops-sim-status">
+              <i className="ops-sim-dot" />
+              {simStatus}
+            </span>
+          )}
+          {!simPage && (
+            <span className="ops-replay">
+              {source === "daily_upload"
+                ? day?.simulationOnly
+                  ? "Daily upload · simulation scores"
+                  : day?.scores_available
+                    ? "Daily upload · frozen model"
+                    : "Daily upload · not scored"
+                : "Recorded replay · Q3 2026"}
+            </span>
+          )}
+          {!simPage && dailyDates.length > 0 && <button className="ops-linkbtn" onClick={() => { const nextSource = source === "daily_upload" ? "q3_replay" : "daily_upload"; const nextDate = nextSource === "daily_upload" ? dailyDates[0].date : (meta?.default_date ?? date ?? dailyDates[0].date); setSource(nextSource); setDate(nextDate); const q = new URLSearchParams(); q.set("date", nextDate); q.set("source", nextSource); window.history.replaceState({}, "", window.location.pathname + "?" + q); }}>{source === "daily_upload" ? "View Q3 replay" : "View daily uploads"}</button>}
+          {!simPage && meta && date && (
             <div className="ops-date" ref={dateRef}>
               <button
                 aria-label="Previous day"
@@ -284,24 +312,27 @@ export default function OperatorApp() {
             );
           })}
           <div className="ops-nav-group ops-nav-group2">Setup</div>
-          <a
-            href="/operations/intake"
-            className={`ops-nav-item${route.page === "intake" ? " active" : ""}`}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/operations/intake");
-            }}
-          >
-            <span className="ops-dot" />
-            <span>Drive log intake</span>
-          </a>
+          {SETUP.map((n) => (
+            <a
+              key={n.key}
+              href={n.path}
+              className={`ops-nav-item${route.page === n.key ? " active" : ""}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(n.path);
+              }}
+            >
+              <span className="ops-dot" />
+              <span>{n.label}</span>
+            </a>
+          ))}
           <div className="ops-nav-foot">
             <a href="/">Workflow canvas</a>
           </div>
         </nav>
         <main className="ops-main">
           {error && <div className="ops-card">{error}</div>}
-          {!error && (!day || !date || !meta) && <div className="ops-loading">Loading…</div>}
+          {!error && !simPage && (!day || !date || !meta) && <div className="ops-loading">Loading…</div>}
           {!error && day && date && meta && route.page === "operations" && (
             <Operations day={day} openDrive={openDrive} navigate={navigate} decisions={decisions} decide={decide} />
           )}
@@ -324,6 +355,12 @@ export default function OperatorApp() {
             <DrivePage id={route.drive} date={date} navigate={navigate} decisions={decisions} decide={decide} />
           )}
           {!error && route.page === "intake" && <Intake navigate={navigate} />}
+          {!error && route.page === "live" && (
+            <LiveSim query={route.query} navigate={navigate} onStatus={setSimStatus} />
+          )}
+          {!error && route.page === "pipeline" && (
+            <PipelinePage query={route.query} navigate={navigate} onStatus={setSimStatus} />
+          )}
         </main>
       </div>
     </div>
