@@ -16,6 +16,21 @@ type Meta = {
   days?: SimDay[];
   default_day?: number;
 };
+
+/** Visual chassis layout. Real drives fill these bays; unused bays stay empty. */
+const UNITS_PER_RACK = 6;
+const SLOTS_PER_UNIT = 15;
+
+function driveAt(drives: string[], unit: number, offset: number): string | undefined {
+  const total = drives.length;
+  const base = Math.floor(total / UNITS_PER_RACK);
+  const extra = total % UNITS_PER_RACK;
+  const size = base + (unit < extra ? 1 : 0);
+  if (offset >= size) return undefined;
+  let start = 0;
+  for (let i = 0; i < unit; i++) start += base + (i < extra ? 1 : 0);
+  return drives[start + offset];
+}
 type LogRow = {
   seq: number;
   time: string;
@@ -149,9 +164,6 @@ export function LiveSim({
     );
   }
 
-  const slotRows = meta.slot_rows || 4;
-  const slotCols = meta.slot_cols || 10;
-
   return (
     <div className="ls">
       <div className="ls-head">
@@ -202,14 +214,28 @@ export function LiveSim({
           {(meta.racks || []).map((rack) => (
             <div key={rack.rack} className="ls-rack">
               <div className="ls-rack-label">
-                rack {String(rack.rack).padStart(2, "0")} vault {rack.vault}
+                <span>rack {String(rack.rack).padStart(2, "0")}</span>
+                <span>vault {rack.vault}</span>
               </div>
-              <div className="ls-slots" style={{ gridTemplateColumns: `repeat(${slotCols}, minmax(0, 1fr))` }}>
-                {Array.from({ length: slotRows * slotCols }, (_, slot) => {
-                  const id = rack.drives[slot];
-                  const got = id ? collected.has(id) : false;
-                  return <i key={slot} className={got ? "ls-slot got" : "ls-slot"} title={id || ""} />;
-                })}
+              <div className="ls-chassis">
+                {Array.from({ length: UNITS_PER_RACK }, (_, unit) => (
+                  <div key={unit} className="ls-unit">
+                    <i className="ls-unit-light" aria-hidden="true" />
+                    <div className="ls-unit-slots">
+                      {Array.from({ length: SLOTS_PER_UNIT }, (_, offset) => {
+                        const id = driveAt(rack.drives, unit, offset);
+                        if (!id) return <i key={offset} className="ls-slot empty" />;
+                        return (
+                          <i
+                            key={id}
+                            className={collected.has(id) ? "ls-slot got" : "ls-slot"}
+                            title={id}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           ))}
