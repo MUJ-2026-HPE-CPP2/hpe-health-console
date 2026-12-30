@@ -60,6 +60,24 @@ The fleet is one real site: 18 racks chosen with a fixed seed from drives that r
 
 Run pipeline scores that one-site fleet with the frozen model. It does not score the full fleet. Scores are shown only after that run returns them, then revealed drive by drive. Temperature and UDMA CRC stay empty because the recorded 30 September file does not contain them.
 
+### Agent runs
+
+A run takes the same fleet through the real LangGraph agent for all 30 days. Its actions change the simulated fleet, so each day starts from what the agent did before. The live page does not use this yet.
+
+```bash
+uv run python scripts/run_live_agent.py
+```
+
+| Call | Purpose |
+| --- | --- |
+| `POST /api/live-sim/runs` | Start a run |
+| `GET /api/live-sim/runs` | List runs, newest first |
+| `GET /api/live-sim/runs/{id}` | Read the day, drive states, events and waiting approvals |
+| `POST /api/live-sim/runs/{id}/step` with `{"day": 1}` | Run the next day. Repeating a finished day changes nothing |
+| `POST /api/live-sim/runs/{id}/reviews` with `{"drive", "requested_on", "approved", "operator"}` | Approve or reject a waiting action |
+
+Move data and Retire drive wait for a person; Stop writes and Watch do not. A day can be stepped only when every drive that reported has a score. Runs are stored under `data/live_simulation/runs/` as a log of days and decisions plus copies of their inputs, and are rebuilt from that after a restart. A run is refused if it no longer replays the same way, for example after a change to the agent.
+
 ## What a deployment would need
 
 Durable storage and Cloud Run are out of scope for this change. A deployed console would need a durable store for `data/intake/` and `data/drive_history/` (both are local and gitignored), the frozen model, the Q3 replay bundle, and the recorded daily scores available to the process. It would still be a daily upload, not a live drive connection.

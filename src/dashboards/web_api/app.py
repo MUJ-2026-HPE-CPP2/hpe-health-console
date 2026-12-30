@@ -22,6 +22,7 @@ from src.dashboards.web_api.flow import flow_day
 from src.dashboards.web_api.operator import OperatorService
 from src.dashboards.web_api.service import ReplayService
 from src.live_sim import service as live_sim
+from src.live_sim.run_api import build_router as live_run_router
 
 STATIC_DIR = Path(os.environ.get("WEB_STATIC_DIR", "web/dist"))
 
@@ -151,6 +152,8 @@ def create_app(
     @app.post("/api/live-sim/reset")
     def live_sim_reset(day: int = Query(3, ge=1, le=30)) -> dict[str, Any]:
         return live_sim.reset(day)
+
+    app.include_router(live_run_router())  # stateful agent runs (src/live_sim/run.py)
 
     # --- daily-upload operator views (separate from immutable Q3 replay) ---------------
 
