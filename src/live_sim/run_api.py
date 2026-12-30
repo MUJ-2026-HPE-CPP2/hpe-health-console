@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from src.live_sim.run import Conflict, Diverged, LiveRuns, NotFound, NotReady, RunError
+from src.live_sim.run_scores import DayScores
 
 STATUS = {NotFound: 404, NotReady: 409, Conflict: 409, Diverged: 500}
 
@@ -33,7 +34,7 @@ def build_router(runs: LiveRuns | None = None) -> APIRouter:
     def get() -> LiveRuns:
         # Built on first use, so starting the console does not create the run folder.
         if "runs" not in holder:
-            holder["runs"] = LiveRuns()
+            holder["runs"] = LiveRuns(scores=DayScores())
         return holder["runs"]
 
     def call(action: Callable[[LiveRuns], Any]) -> Any:

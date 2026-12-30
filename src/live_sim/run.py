@@ -325,20 +325,32 @@ class LiveRuns:
     def step(self, run_id: str, day: int) -> dict[str, Any]:
         """Run simulated day `day` (1 is the first). Asking again for a day that is already
         done changes nothing, so a double click or a retry is safe."""
+        date = self._next_date(run_id, day)
+        if date is None:
+            return self.view(run_id)
+        # Scoring a new day takes seconds, so it runs before the lock is taken: other
+        # requests can still read their runs.
+        frame = _checked_scores(date, self.scores)
         with self._lock:
-            loaded = self._get(run_id)
-            done = loaded.engine.day_index
-            if day < 1 or day > len(loaded.engine.dates):
-                raise Conflict(f"Day {day} is outside this run.")
-            if day <= done:
+            if self._next_date(run_id, day) is None:  # another request ran it meanwhile
                 return self.view(run_id)
-            if day != done + 1:
-                raise Conflict(f"The next day is {done + 1}, not {day}.")
-            date = loaded.engine.dates[done]
-            frame = _checked_scores(date, self.scores)
+            loaded = self._get(run_id)
             _write(frame, loaded.scores_dir / f"date={date.isoformat()}.parquet")
             self._commit(run_id, loaded, "step", {"day": day})
             return self.view(run_id)
+
+    def _next_date(self, run_id: str, day: int) -> dt.date | None:
+        """The date of `day` if it is the run's next day, or None if it is already done."""
+        with self._lock:
+            engine = self._get(run_id).engine
+            done = engine.day_index
+            if day < 1 or day > len(engine.dates):
+                raise Conflict(f"Day {day} is outside this run.")
+            if day <= done:
+                return None
+            if day != done + 1:
+                raise Conflict(f"The next day is {done + 1}, not {day}.")
+            return engine.dates[done]
 
     def decide(
         self,

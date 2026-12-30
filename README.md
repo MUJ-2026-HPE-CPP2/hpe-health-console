@@ -62,11 +62,13 @@ Run pipeline scores that one-site fleet with the frozen model. It does not score
 
 ### Agent runs
 
-A run takes the same fleet through the real LangGraph agent for all 30 days. Its actions change the simulated fleet, so each day starts from what the agent did before. The live page does not use this yet.
+A run takes the same fleet through the real LangGraph agent for all 30 days. Its actions change the simulated fleet, so each day starts from what the agent did before. Open **Agent run** in the console (`/operations/agent-run`) to step or auto-play the days and to approve or reject actions. The same run works from the terminal:
 
 ```bash
 uv run python scripts/run_live_agent.py
 ```
+
+A day without scores is scored first, which takes a few seconds. The scores are kept, so running the script once before a demo makes later runs quick.
 
 | Call | Purpose |
 | --- | --- |
@@ -76,7 +78,7 @@ uv run python scripts/run_live_agent.py
 | `POST /api/live-sim/runs/{id}/step` with `{"day": 1}` | Run the next day. Repeating a finished day changes nothing |
 | `POST /api/live-sim/runs/{id}/reviews` with `{"drive", "requested_on", "approved", "operator"}` | Approve or reject a waiting action |
 
-Move data and Retire drive wait for a person; Stop writes and Watch do not. A day can be stepped only when every drive that reported has a score. Runs are stored under `data/live_simulation/runs/` as a log of days and decisions plus copies of their inputs, and are rebuilt from that after a restart. A run is refused if it no longer replays the same way, for example after a change to the agent.
+Move data and Retire drive wait for a person; Stop writes and Watch do not. A day runs only when every drive that reported has a score. Runs are stored under `data/live_simulation/runs/` as a log of days and decisions plus copies of their inputs, and are rebuilt from that after a restart. A run is refused if it no longer replays the same way, for example after a change to the agent.
 
 ## What a deployment would need
 

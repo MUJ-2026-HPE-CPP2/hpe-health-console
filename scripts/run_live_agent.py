@@ -4,31 +4,21 @@
     uv run python scripts/run_live_agent.py --days 10     # stop after day 10
     uv run python scripts/run_live_agent.py --run <id>    # continue a run
 
-A day the live page has not scored is scored here with the frozen model (a few seconds
-a day). Those scores are kept with the run only.
+A day without saved scores is scored with the frozen model first (a few seconds a day).
+The scores are kept, so running this once before a demo makes the console's agent runs quick.
 """
 
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import sys
 from pathlib import Path
 
-import polars as pl
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.dashboards.web_api.frozen_score import score_day  # noqa: E402
 from src.live_sim import generate  # noqa: E402
-from src.live_sim.run import LiveRuns, fleet_scores  # noqa: E402
-
-
-def scores(day: dt.date) -> pl.DataFrame:
-    saved = fleet_scores(day)
-    if saved is not None:
-        return saved
-    return score_day(day, history_root=generate.fleet_dir() / "history", include_recorded=False)[0]
+from src.live_sim.run import LiveRuns  # noqa: E402
+from src.live_sim.run_scores import DayScores  # noqa: E402
 
 
 def main() -> None:
@@ -39,7 +29,7 @@ def main() -> None:
     if generate.read_meta() is None:
         print("Building the one-site fleet...")
         generate.build_fleet()
-    runs = LiveRuns(scores=scores)
+    runs = LiveRuns(scores=DayScores())
     try:
         view = runs.view(a.run) if a.run else runs.start()
         print(f"run {view['run_id']}, {view['day']} of {view['days']} days done")

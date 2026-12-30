@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from src.live_sim import generate
 from src.live_sim.run import Conflict, Diverged, LiveRuns, NotFound, NotReady, state_digest
 from src.live_sim.run_api import build_router
+from src.live_sim.run_scores import DayScores
 
 DAYS = 8
 D = [f"D{n:02d}" for n in range(40)]
@@ -331,6 +332,60 @@ class ApiTests(LiveRunCase):
         self.assertEqual(http.get(f"{base}/nope").status_code, 404)
         self.assertEqual(http.get(url).json()["day"], 1)
         self.assertEqual(http.get(base).json()[0]["days_done"], 1)
+
+
+class DayScoresTests(LiveRunCase):
+    def unscore(self, day: dt.date) -> pl.DataFrame:
+        path = generate.fleet_dir() / "scored" / f"date={day}.parquet"
+        frame = pl.read_parquet(path)
+        path.unlink()
+        return frame
+
+    def test_a_missing_day_is_scored_once_and_not_added_to_the_live_page(self) -> None:
+        frame = self.unscore(DAY1)
+        with mock.patch("src.live_sim.run_scores.score_day", return_value=(frame, {})) as score:
+            for _ in range(2):
+                runs = LiveRuns(scores=DayScores())
+                self.addCleanup(runs.close)
+                view = runs.step(runs.start()["run_id"], 1)
+                self.assertEqual(view["day"], 1)
+        self.assertEqual(score.call_count, 1)
+        self.assertFalse((generate.fleet_dir() / "scored" / f"date={DAY1}.parquet").exists())
+
+    def test_a_rebuilt_fleet_is_scored_again(self) -> None:
+        frame = self.unscore(DAY1)
+        logs = generate.fleet_dir() / "history" / f"date={DAY1}" / "drives.parquet"
+        with mock.patch("src.live_sim.run_scores.score_day", return_value=(frame, {})) as score:
+            DayScores()(DAY1)
+            pl.DataFrame({"drive_id": D[:5]}).write_parquet(logs)
+            DayScores()(DAY1)
+        self.assertEqual(score.call_count, 2)
+
+    def test_a_failed_scoring_leaves_the_run_where_it_was(self) -> None:
+        self.unscore(DAY1)
+        runs = LiveRuns(scores=DayScores())
+        self.addCleanup(runs.close)
+        run = runs.start()["run_id"]
+        with (
+            mock.patch("src.live_sim.run_scores.score_day", side_effect=ValueError("no model")),
+            self.assertLogs("src.live_sim.run_scores", "ERROR"),
+            self.assertRaisesRegex(NotReady, "no model"),
+        ):
+            runs.step(run, 1)
+        self.assertEqual(runs.view(run)["day"], 0)
+
+    def test_a_run_can_be_read_while_another_day_is_scored(self) -> None:
+        run = self.runs.start()["run_id"]
+        seen = []
+
+        def slow(day: dt.date) -> pl.DataFrame:
+            with ThreadPoolExecutor(1) as pool:
+                seen.append(pool.submit(self.runs.view, run).result(timeout=10)["day"])
+            return pl.read_parquet(generate.fleet_dir() / "scored" / f"date={day}.parquet")
+
+        self.runs.scores = slow
+        self.assertEqual(self.runs.step(run, 1)["day"], 1)
+        self.assertEqual(seen, [0])
 
 
 if __name__ == "__main__":
