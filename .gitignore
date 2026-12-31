@@ -17,3 +17,6 @@ data/drive_history/
 
 # The recorded replay (data/demo/q3_replay) and the daily scores
 # (data/tmp/demo_q3/daily_scores) are part of this repo and are not ignored.
+
+# Daily drive-log files made by scripts/collect_smart.py (they hold drive serial numbers)
+smart_daily/

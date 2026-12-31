@@ -1,0 +1,35 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "x86_64-linux-6.18.44-fc-v5796",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "--json",
+      "--info",
+      "--attributes",
+      "--health",
+      "/dev/sdz"
+    ],
+    "messages": [
+      {
+        "string": "Smartctl open device: /dev/sdz failed: No such device",
+        "severity": "error"
+      }
+    ],
+    "exit_status": 2
+  },
+  "local_time": {
+    "time_t": 1798727856,
+    "asctime": "Thu Dec 31 20:07:36 2026 IST"
+  }
+}

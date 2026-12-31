@@ -1,0 +1,37 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "x86_64-linux-6.1.0",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "--json",
+      "--info",
+      "--attributes",
+      "--health",
+      "/dev/sde"
+    ],
+    "exit_status": 2,
+    "messages": [
+      {
+        "string": "Smartctl open device: /dev/sde failed: Permission denied",
+        "severity": "error"
+      }
+    ]
+  },
+  "device": {
+    "name": "/dev/sde",
+    "info_name": "/dev/sde",
+    "type": "scsi",
+    "protocol": "SCSI"
+  }
+}
