@@ -1,0 +1,49 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "pre_release": false,
+    "svn_revision": "5530",
+    "platform_info": "x86_64-linux-6.1.0",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "--json",
+      "--info",
+      "--attributes",
+      "--health",
+      "/dev/sdd"
+    ],
+    "exit_status": 0
+  },
+  "device": {
+    "name": "/dev/sdd",
+    "info_name": "/dev/sdd",
+    "type": "scsi",
+    "protocol": "SCSI"
+  },
+  "vendor": "SEAGATE",
+  "product": "ST4000NM0023",
+  "model_name": "SEAGATE ST4000NM0023",
+  "revision": "0007",
+  "scsi_version": "SPC-4",
+  "user_capacity": {
+    "blocks": 7814037168,
+    "bytes": 4000787030016
+  },
+  "serial_number": "TESTSAS00001",
+  "smart_status": {
+    "passed": true
+  },
+  "scsi_grown_defect_list": 0,
+  "power_on_time": {
+    "hours": 20000,
+    "minutes": 5
+  }
+}
