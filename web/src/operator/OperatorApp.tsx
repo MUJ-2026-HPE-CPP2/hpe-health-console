@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./operator.css";
+import { AgentRun } from "./AgentRun";
 import { FleetHeatmap } from "./FleetHeatmap";
 import { LiveSim } from "./LiveSim";
 import { PipelinePage } from "./PipelinePage";
@@ -58,6 +59,7 @@ const SETUP = [
   { key: "intake", label: "Drive log intake", path: "/operations/intake" },
   { key: "live", label: "Live simulation", path: "/operations/live" },
   { key: "pipeline", label: "Pipeline and agent", path: "/operations/pipeline" },
+  { key: "agent-run", label: "Agent run", path: "/operations/agent-run" },
 ];
 
 function parseRoute() {
@@ -74,6 +76,7 @@ function parseRoute() {
   else if (p === "/operations/intake") page = "intake";
   else if (p === "/operations/live") page = "live";
   else if (p === "/operations/pipeline") page = "pipeline";
+  else if (p === "/operations/agent-run") page = "agent-run";
   return { page, drive: m ? decodeURIComponent(m[1]) : null, query: q };
 }
 
@@ -110,6 +113,7 @@ export default function OperatorApp() {
     const titles: Record<string, string> = {
       live: "Drive Health · Live simulation",
       pipeline: "Drive Health · Pipeline and agent",
+      "agent-run": "Drive Health · Agent run",
       intake: "Drive Health · Drive log intake",
     };
     document.title = titles[route.page] || "Drive Health · Operations";
@@ -222,7 +226,7 @@ export default function OperatorApp() {
   };
 
   const idx = source === "daily_upload" ? dailyDates.findIndex((d) => d.date === date) : (meta && date ? meta.dates.indexOf(date) : -1);
-  const simPage = route.page === "live" || route.page === "pipeline";
+  const simPage = ["live", "pipeline", "agent-run"].includes(route.page);
 
   return (
     <div className="ops">
@@ -360,6 +364,9 @@ export default function OperatorApp() {
           )}
           {!error && route.page === "pipeline" && (
             <PipelinePage query={route.query} navigate={navigate} onStatus={setSimStatus} />
+          )}
+          {!error && route.page === "agent-run" && (
+            <AgentRun query={route.query} onStatus={setSimStatus} />
           )}
         </main>
       </div>

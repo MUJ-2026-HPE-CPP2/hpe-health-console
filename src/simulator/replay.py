@@ -49,8 +49,8 @@ import numpy as np
 import polars as pl
 from langgraph.types import Command
 
-from data_contracts.schemas import ActionTier
-from src.agent.deps import AgentDependencies, InMemoryActionLedger
+from data_contracts.schemas import ActionTier, GuardrailSeverity, GuardrailViolation
+from src.agent.deps import AgentDependencies, GuardrailEvaluator, InMemoryActionLedger
 from src.agent.graph import compiled_agent
 from src.agent.point_in_time import partition_path
 from src.guardrails.adapter import build_guardrail_evaluator
@@ -63,6 +63,8 @@ from src.simulator.topology import build_fleet_simulator
 ACTIVE_TIERS = ("cordon", "migrate", "drain")
 MIN_HISTORY_DAYS = DEFAULT_MIN_HISTORY_DAYS
 TIERS = ("warn", *ACTIVE_TIERS)
+#: Rule id on a review that only the approval policy asked for (`ReplaySettings.approval_tiers`).
+APPROVAL_RULE = "OPERATOR_APPROVAL"
 
 #: Per-drive display state for the fleet map; a drive's code only moves forward.
 STATE_CODES = {
@@ -143,6 +145,9 @@ class ReplaySettings:
     #: the last day failures are known (the data's end); None means `end_date`. An action
     #: whose horizon ends after it, on a drive not yet failed, is "outcome pending".
     outcome_known_until: dt.date | None = None
+    #: tiers a person must approve even when every guardrail passes. Empty keeps the
+    #: agent's own behaviour: only an action a guardrail stops waits for review.
+    approval_tiers: tuple[str, ...] = ()
 
     def dates(self) -> list[dt.date]:
         n = (self.end_date - self.start_date).days + 1
@@ -218,6 +223,33 @@ def risk_bucket(p_fail: pl.Expr, thresholds: dict[str, float]) -> pl.Expr:
     )
 
 
+def require_approval(
+    evaluate: GuardrailEvaluator, tiers: tuple[str, ...], ops: InMemoryOperationalState
+) -> GuardrailEvaluator:
+    """`evaluate`, with an action in `tiers` that passes every guardrail sent to a person.
+
+    The evaluator reserves a drain slot and counts the action as soon as it passes. An
+    action still waiting for a person holds neither, so the reservation is released."""
+
+    def with_approval(proposal: dict[str, Any]) -> dict[str, Any]:
+        result = evaluate(proposal)
+        if not result["passed"] or proposal["proposed_action"] not in tiers:
+            return result
+        ops.release(proposal["action_id"])
+        violation = GuardrailViolation(
+            rule_id=APPROVAL_RULE,
+            severity=GuardrailSeverity.SOFT,
+            message=f"A person must approve every {proposal['proposed_action']}.",
+        )
+        return {
+            **result,
+            "passed": False,
+            "violations": [*result["violations"], violation.model_dump(mode="json")],
+        }
+
+    return with_approval
+
+
 class ReplayEngine:
     """Steps a `ReplayData` through the agent one simulated day at a time.
 
@@ -277,14 +309,17 @@ class ReplayEngine:
 
         self.ops = SimClockOperationalState()
         thresholds = settings.action_thresholds
+        evaluate = build_guardrail_evaluator(
+            operational_state=self.ops,
+            prediction_threshold=thresholds["migrate"],
+            min_feature_confidence=settings.min_confidence_for_destructive_action,
+        )
+        if settings.approval_tiers:
+            evaluate = require_approval(evaluate, settings.approval_tiers, self.ops)
         deps = AgentDependencies(
             fleet_state_provider=self._provider,
             predictor=lambda snapshot: {"drives": snapshot["drives"]},
-            guardrail_evaluator=build_guardrail_evaluator(
-                operational_state=self.ops,
-                prediction_threshold=thresholds["migrate"],
-                min_feature_confidence=settings.min_confidence_for_destructive_action,
-            ),
+            guardrail_evaluator=evaluate,
             executor=partial(apply_action, self.sim),
             validator=partial(validate_action, self.sim),
             action_ledger=InMemoryActionLedger(),
