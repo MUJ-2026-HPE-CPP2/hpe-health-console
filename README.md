@@ -52,6 +52,14 @@ A scored upload shows on Operations, Drive logs, Actions, Approvals, Sites, and 
 
 `scripts/export_recorded_day.py` writes a daily CSV from a recorded Q3 day so the same day can be uploaded and compared.
 
+## Live simulation
+
+Live simulation and Pipeline and agent are separate from the Q3 replay and from Drive log intake. They do not write `data/drive_history/` or the recorded replay.
+
+The fleet is one real site: 18 racks chosen with a fixed seed from drives that reported on 30 September 2026. Later days are generated from the previous day. Power-on hours increase. Error counters stay the same or rise, using the real day-to-day changes of those drives. A small seeded share worsens and then stops reporting. The logs do not mark failures. Those dates are kept in a hidden file and are used only by the check against hidden failures, which stays empty until all 30 generated days have been scored.
+
+Run pipeline scores that one-site fleet with the frozen model. It does not score the full fleet. Scores are shown only after that run returns them, then revealed drive by drive. Temperature and UDMA CRC stay empty because the recorded 30 September file does not contain them.
+
 ## What a deployment would need
 
 Durable storage and Cloud Run are out of scope for this change. A deployed console would need a durable store for `data/intake/` and `data/drive_history/` (both are local and gitignored), the frozen model, the Q3 replay bundle, and the recorded daily scores available to the process. It would still be a daily upload, not a live drive connection.

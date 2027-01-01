@@ -21,6 +21,7 @@ from src.dashboards.web_api import intake
 from src.dashboards.web_api.flow import flow_day
 from src.dashboards.web_api.operator import OperatorService
 from src.dashboards.web_api.service import ReplayService
+from src.live_sim import service as live_sim
 
 STATIC_DIR = Path(os.environ.get("WEB_STATIC_DIR", "web/dist"))
 
@@ -125,6 +126,31 @@ def create_app(
         if intake.get(iid) is None:
             raise HTTPException(404, "no such import")
         return intake.logs(iid, page=page, size=size, q=q, site=site)
+
+    # --- live simulation (separate from the Q3 replay and from daily uploads) ----------
+
+    @app.get("/api/live-sim/meta")
+    def live_sim_meta() -> dict[str, Any]:
+        return live_sim.meta()
+
+    @app.get("/api/live-sim/logs")
+    def live_sim_logs(day: int = Query(3, ge=1, le=30)) -> dict[str, Any]:
+        payload = live_sim.logs(day)
+        if payload is None:
+            raise HTTPException(404, "That simulated day is not ready.")
+        return payload
+
+    @app.get("/api/live-sim/run")
+    def live_sim_status(day: int = Query(3, ge=1, le=30)) -> dict[str, Any]:
+        return live_sim.status(day)
+
+    @app.post("/api/live-sim/run")
+    def live_sim_start(day: int = Query(3, ge=1, le=30)) -> dict[str, Any]:
+        return live_sim.start(day)
+
+    @app.post("/api/live-sim/reset")
+    def live_sim_reset(day: int = Query(3, ge=1, le=30)) -> dict[str, Any]:
+        return live_sim.reset(day)
 
     # --- daily-upload operator views (separate from immutable Q3 replay) ---------------
 

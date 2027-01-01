@@ -15,5 +15,8 @@ web/dist/
 data/intake/
 data/drive_history/
 
+# One-site live simulation. Generated on demand and kept apart from the replay.
+data/live_simulation/
+
 # The recorded replay (data/demo/q3_replay) and the daily scores
 # (data/tmp/demo_q3/daily_scores) are part of this repo and are not ignored.
